@@ -11,20 +11,17 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/users")
 public class UserController {
-
     private final UserService userService;
 
     public UserController(UserService userService) {
         this.userService = userService;
     }
 
-    // GET /api/users/me - the current user's full profile
     @GetMapping("/me")
     public ResponseEntity<UserProfileResponse> getProfile(@AuthenticationPrincipal CustomUserDetails currentUser) {
         return ResponseEntity.ok(userService.getProfile(currentUser.getUser()));
     }
 
-    // PATCH /api/users/me - updates name/phone/address
     @PatchMapping("/me")
     public ResponseEntity<UserProfileResponse> updateProfile(
             @Valid @RequestBody UpdateProfileRequest request,
@@ -33,7 +30,6 @@ public class UserController {
         return ResponseEntity.ok(userService.updateProfile(currentUser.getUser(), request));
     }
 
-    // PATCH /api/users/me/password - verifies current password, sets a new one
     @PatchMapping("/me/password")
     public ResponseEntity<Void> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
@@ -41,14 +37,5 @@ public class UserController {
     ) {
         userService.changePassword(currentUser.getUser(), request);
         return ResponseEntity.noContent().build();
-    }
-
-    // PATCH /api/users/me/notification-preferences
-    @PatchMapping("/me/notification-preferences")
-    public ResponseEntity<UserProfileResponse> updateNotificationPreferences(
-            @RequestBody NotificationPreferencesRequest request,
-            @AuthenticationPrincipal CustomUserDetails currentUser
-    ) {
-        return ResponseEntity.ok(userService.updateNotificationPreferences(currentUser.getUser(), request));
     }
 }

@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class NotificationMapper {
-
     public NotificationResponse toResponse(Notification notification) {
         return new NotificationResponse(
                 notification.getId().toString(),

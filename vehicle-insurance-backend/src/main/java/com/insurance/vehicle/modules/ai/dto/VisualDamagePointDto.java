@@ -11,8 +11,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class VisualDamagePointDto {
     private String area;
-    private String severity; // "Low" | "Medium" | "High" | "Critical"
-    private Integer visualConfidence; // 0 to 100
+    private String severity;
+    private Integer visualConfidence;
     private String description;
-    private String detectedFromPhoto; // File name or photo reference
+    private String detectedFromPhoto;
 }

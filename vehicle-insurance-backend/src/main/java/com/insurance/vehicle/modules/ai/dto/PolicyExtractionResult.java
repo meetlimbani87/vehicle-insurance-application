@@ -13,7 +13,6 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PolicyExtractionResult {
-
     private String policyNumber;
     private String insuranceCompany;
     private String policyholderName;
@@ -47,4 +46,6 @@ public class PolicyExtractionResult {
 
     @Builder.Default
     private Double confidence = 0.0;
+
+    private String source;
 }

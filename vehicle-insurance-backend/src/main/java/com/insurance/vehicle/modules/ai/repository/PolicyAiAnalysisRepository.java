@@ -9,6 +9,5 @@ import java.util.UUID;
 
 @Repository
 public interface PolicyAiAnalysisRepository extends JpaRepository<PolicyAiAnalysis, UUID> {
-
     Optional<PolicyAiAnalysis> findFirstByPolicyIdOrderByCreatedAtDesc(UUID policyId);
 }

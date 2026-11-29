@@ -83,7 +83,6 @@ export default function TopBar({ breadcrumbs, navItems, sidebarCollapsed, onTogg
         <Breadcrumb items={breadcrumbs} className="hidden md:flex shrink-0" />
 
         <div className="flex items-center gap-1.5 ml-auto shrink-0">
-          {/* Notifications */}
           <DropdownMenu>
             <DropdownMenuTrigger className="relative h-9 w-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
               <Bell className="h-[18px] w-[18px]" />
@@ -125,7 +124,6 @@ export default function TopBar({ breadcrumbs, navItems, sidebarCollapsed, onTogg
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Profile */}
           <DropdownMenu>
             <DropdownMenuTrigger className="flex items-center gap-2 pl-1 pr-2 h-9 rounded-lg hover:bg-muted transition-colors">
               <div className="h-7 w-7 rounded-full bg-brand-secondary flex items-center justify-center text-white text-xs font-display font-bold shrink-0">

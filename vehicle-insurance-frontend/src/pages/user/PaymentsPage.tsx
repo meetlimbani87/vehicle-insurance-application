@@ -22,7 +22,6 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const PAYMENTS_STORAGE_KEY = "vehicleinsure_marked_paid_payments";
 
-// Date comparison helper: returns true if dueDate is on or before today
 const isDueOrPast = (dueDateStr: string): boolean => {
   if (!dueDateStr) return false;
   const today = new Date();
@@ -43,7 +42,6 @@ export default function PaymentsPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
-  // Payment Confirmation & Details Modal State
   const [payModalPayment, setPayModalPayment] = useState<any | null>(null);
   const [viewDetailModalItem, setViewDetailModalItem] = useState<any | null>(null);
   const [paymentExecutionDate, setPaymentExecutionDate] = useState<string>(new Date().toISOString().split("T")[0]);
@@ -52,9 +50,6 @@ export default function PaymentsPage() {
   const { data: apiPayments = [] } = usePayments();
   const { data: policies = [] } = usePolicies();
   const currentUser = useCurrentUser();
-  // Scoped per-user so one account's "marked as paid" clicks can't leak
-  // into another account's view of the same page (localStorage isn't
-  // cleared on login/logout, only the query cache is).
   const paymentsStorageKey = currentUser?.id ? `${PAYMENTS_STORAGE_KEY}_${currentUser.id}` : PAYMENTS_STORAGE_KEY;
 
   const year = currentDate.getFullYear();
@@ -64,7 +59,6 @@ export default function PaymentsPage() {
   const today = new Date();
   const todayStr = today.toISOString().split("T")[0];
 
-  // Load persistent marked paid records from localStorage
   const [markedPaidItems, setMarkedPaidItems] = useState<Record<string, { paidDate: string; receiptNo: string }>>(() => {
     try {
       const saved = localStorage.getItem(paymentsStorageKey);
@@ -74,23 +68,13 @@ export default function PaymentsPage() {
     }
   });
 
-  // Save marked paid records to localStorage whenever updated
   useEffect(() => {
     try {
       localStorage.setItem(paymentsStorageKey, JSON.stringify(markedPaidItems));
     } catch {
-      // Storage quota or permission exception handler
     }
   }, [markedPaidItems]);
 
-  // Payment schedule for the signed-in user, straight from the API.
-  // (This used to merge in a handful of hardcoded "POL-2024-00x" demo rows
-  // on top of the real data. Those rows had no user/policy association at
-  // all, so every account — including a brand-new one with zero real
-  // payments — saw the exact same 5 leftover entries. That's what made the
-  // Payments page look like it was still showing a previous account's data
-  // after switching users. The real, correctly user-scoped data from
-  // usePayments() is all that should render here.)
   const initialSchedule = useMemo(() => {
     const seen = new Set();
     return apiPayments.filter((item) => {
@@ -101,7 +85,6 @@ export default function PaymentsPage() {
     });
   }, [apiPayments]);
 
-  // Merge initial schedule with locally marked paid items
   const paymentsList = useMemo(() => {
     return initialSchedule.map((item) => {
       if (markedPaidItems[item.id]) {
@@ -116,7 +99,6 @@ export default function PaymentsPage() {
     });
   }, [initialSchedule, markedPaidItems]);
 
-  // Unified policy options dropdown list
   const policyOptions = useMemo(() => {
     const list: { value: string; label: string }[] = [];
     const seen = new Set<string>();
@@ -161,7 +143,6 @@ export default function PaymentsPage() {
     return map;
   }, [paymentsList, year, month]);
 
-  // All payments for current month or selected day for schedule sidebar
   const displayedSidebarPayments = useMemo(() => {
     return selectedDay != null
       ? (dueDates[selectedDay] || [])
@@ -170,7 +151,6 @@ export default function PaymentsPage() {
 
   const filteredPayments = useMemo(() => {
     return paymentsList.filter((p) => {
-      // Policy Filter Logic
       if (policyFilter) {
         const matchNumber = p.policyNumber === policyFilter;
         const matchId = p.policyId === policyFilter;
@@ -180,7 +160,6 @@ export default function PaymentsPage() {
         if (!matchNumber && !matchId && !matchObjNumber) return false;
       }
 
-      // Time Range Filter Logic (Audit Page Style)
       if (timeRange && timeRange !== "all-time") {
         const dateStr = p.dueDate || p.paidDate;
         if (dateStr) {
@@ -307,7 +286,6 @@ export default function PaymentsPage() {
     );
   };
 
-  // Group payments by policy number
   const groupedPaymentsByPolicy = useMemo(() => {
     const groups: Record<string, typeof paymentsList> = {};
     paymentsList.forEach((p) => {
@@ -318,7 +296,6 @@ export default function PaymentsPage() {
     return groups;
   }, [paymentsList]);
 
-  // Group filtered payments for logs tab
   const filteredGroupedPaymentsByPolicy = useMemo(() => {
     const groups: Record<string, typeof paymentsList> = {};
     filteredPayments.forEach((p) => {
@@ -329,7 +306,6 @@ export default function PaymentsPage() {
     return groups;
   }, [filteredPayments]);
 
-  // Track expanded policy dropdown IDs (default all expanded)
   const [expandedPolicies, setExpandedPolicies] = useState<Record<string, boolean>>({});
 
   const togglePolicyExpanded = (polNumber: string) => {
@@ -339,7 +315,6 @@ export default function PaymentsPage() {
     }));
   };
 
-  // Helper to calculate on-time payment benefits for a policy
   const getPolicyBenefitInfo = useCallback((policyPayments: typeof paymentsList) => {
     const hasOverdue = policyPayments.some((p) => p.status === "Overdue");
     const paidCount = policyPayments.filter((p) => p.status === "Paid").length;
@@ -349,8 +324,8 @@ export default function PaymentsPage() {
       isFullyOnTime,
       paidCount,
       totalCount: policyPayments.length,
-      discountPct: isFullyOnTime ? 5 : 0,
-      benefitTitle: isFullyOnTime ? "5% Prompt Discount + NCB Protected" : "Standard Policy Coverage",
+      discountPct: 0,
+      benefitTitle: isFullyOnTime ? "All instalments on time" : "Overdue instalments",
       badgeVariant: isFullyOnTime ? ("success" as const) : ("warning" as const),
     };
   }, []);
@@ -416,7 +391,6 @@ export default function PaymentsPage() {
           </TabsTrigger>
         </TabsList>
 
-        {/* Tab 1: Payment Schedule Calendar & Installments */}
         <TabsContent value="schedule" className="space-y-6">
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -424,11 +398,9 @@ export default function PaymentsPage() {
             transition={{ duration: 0.3 }}
             className="space-y-6"
           >
-          
-          {/* Top Section: Calendar Widget (8 Cols) + Financial Summary Card (4 Cols) */}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            {/* Left: Interactive Calendar */}
+
             <div className="lg:col-span-8">
               <Card className="border bg-card shadow-xs h-full">
                 <CardHeader className="border-b pb-3 flex flex-row items-center justify-between">
@@ -485,7 +457,6 @@ export default function PaymentsPage() {
               </Card>
             </div>
 
-            {/* Right: Monthly Financial Commitments & Quick Metrics */}
             <div className="lg:col-span-4 space-y-4">
               <Card className="border bg-card shadow-xs h-full flex flex-col justify-between p-5">
                 <div>
@@ -534,7 +505,6 @@ export default function PaymentsPage() {
             </div>
           </div>
 
-          {/* Bottom Section: Policy-Grouped Payment Sections with Dropdown Accordions */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold flex items-center gap-2 text-foreground">
@@ -560,11 +530,10 @@ export default function PaymentsPage() {
                 const pendingCount = polPayments.filter((p) => p.status !== "Paid").length;
                 const totalAmount = polPayments.reduce((sum, p) => sum + p.amount, 0);
                 const pendingAmount = polPayments.filter((p) => p.status !== "Paid").reduce((sum, p) => sum + p.amount, 0);
-                const isExpanded = expandedPolicies[policyNum] ?? true; // Default expanded
+                const isExpanded = expandedPolicies[policyNum] ?? true;
 
                 return (
                   <Card key={policyNum} className="border bg-card shadow-xs overflow-hidden transition-all">
-                    {/* Policy Section Header Bar */}
                     <div
                       onClick={() => togglePolicyExpanded(policyNum)}
                       className="p-4 bg-muted/30 hover:bg-muted/50 cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 border-b"
@@ -616,7 +585,6 @@ export default function PaymentsPage() {
                       </div>
                     </div>
 
-                    {/* Expandable Dropdown / Accordion Body */}
                     <AnimatePresence>
                       {isExpanded && (
                         <motion.div
@@ -709,7 +677,6 @@ export default function PaymentsPage() {
           </motion.div>
         </TabsContent>
 
-        {/* Tab 2: Transaction Logs & Receipts */}
         <TabsContent value="logs" id="transaction-logs-section" className="space-y-5">
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -717,7 +684,6 @@ export default function PaymentsPage() {
             transition={{ duration: 0.3 }}
             className="space-y-5"
           >
-          {/* Active Insurance Policy Quick Cards (Moved to Transaction Logs) */}
           <Card className="border bg-card p-4 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -772,7 +738,6 @@ export default function PaymentsPage() {
             </div>
           </Card>
 
-          {/* Filter Bar */}
           <div className="flex flex-wrap items-center gap-3">
             <Select
               options={[{ value: "", label: "All Insurance Policies" }, ...policyOptions]}
@@ -825,7 +790,6 @@ export default function PaymentsPage() {
 
                 return (
                   <Card key={`logs_${policyNum}`} className="border bg-card shadow-xs overflow-hidden transition-all">
-                    {/* Policy Log Header Bar */}
                     <div
                       onClick={() =>
                         setExpandedPolicies((prev) => ({
@@ -882,7 +846,6 @@ export default function PaymentsPage() {
                       </div>
                     </div>
 
-                    {/* Expandable Dropdown Logs Body */}
                     <AnimatePresence>
                       {isExpanded && (
                         <motion.div
@@ -972,7 +935,6 @@ export default function PaymentsPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Payment Completion & Date Record Dialog Modal */}
       <Dialog open={!!payModalPayment} onOpenChange={(open) => !open && setPayModalPayment(null)}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
@@ -1044,7 +1006,6 @@ export default function PaymentsPage() {
         </DialogFooter>
       </Dialog>
 
-      {/* Payment Receipt & Policy Details Dialog Modal */}
       <Dialog open={!!viewDetailModalItem} onOpenChange={(open) => !open && setViewDetailModalItem(null)}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">

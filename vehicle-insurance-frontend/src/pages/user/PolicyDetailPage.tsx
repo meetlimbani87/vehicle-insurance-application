@@ -94,8 +94,7 @@ export default function PolicyDetailPage() {
           </motion.div>
         ) : (
           <motion.div key="content" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            
-            {/* Top Header & Quick Actions Bar */}
+
             <div className="bg-card border rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <div className="h-12 w-12 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
@@ -139,10 +138,8 @@ export default function PolicyDetailPage() {
               </div>
             </div>
 
-            {/* Interactive Top 4 Metric Options Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              
-              {/* Option 1: Claims Filed Under This Policy */}
+
               <div
                 onClick={() => setActiveTab("claims")}
                 className={`cursor-pointer p-4 rounded-2xl border transition-all duration-200 ${
@@ -172,7 +169,6 @@ export default function PolicyDetailPage() {
                 </p>
               </div>
 
-              {/* Option 2: AI Document Extraction */}
               <div
                 onClick={() => setActiveTab("extraction")}
                 className={`cursor-pointer p-4 rounded-2xl border transition-all duration-200 ${
@@ -204,7 +200,6 @@ export default function PolicyDetailPage() {
                 </p>
               </div>
 
-              {/* Option 3: Policy Terms, Coverage & Exclusions */}
               <div
                 onClick={() => setActiveTab("terms")}
                 className={`cursor-pointer p-4 rounded-2xl border transition-all duration-200 ${
@@ -233,7 +228,6 @@ export default function PolicyDetailPage() {
                 </p>
               </div>
 
-              {/* Option 4: Policy Overview & Payment Schedule */}
               <div
                 onClick={() => setActiveTab("overview")}
                 className={`cursor-pointer p-4 rounded-2xl border transition-all duration-200 ${
@@ -263,10 +257,8 @@ export default function PolicyDetailPage() {
 
             </div>
 
-            {/* Full Page Details Area */}
             <AnimatePresence mode="wait">
 
-              {/* VIEW 0: CLAIMS FILED UNDER THIS POLICY */}
               {activeTab === "claims" && (
                 <motion.div
                   key="claims-view"
@@ -289,7 +281,6 @@ export default function PolicyDetailPage() {
                       </Link>
                     </div>
 
-                    {/* Claims Allowance & Limit Capacity Banner */}
                     <div className="p-4 rounded-xl border border-brand-primary/20 bg-brand-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                       <div>
                         <p className="font-bold text-foreground flex items-center gap-1.5">
@@ -360,7 +351,6 @@ export default function PolicyDetailPage() {
                 </motion.div>
               )}
 
-              {/* VIEW 1: AI POLICY EXTRACTION */}
               {activeTab === "extraction" && (
                 <motion.div
                   key="extraction-view"
@@ -381,7 +371,6 @@ export default function PolicyDetailPage() {
                       </Badge>
                     </div>
 
-                    {/* Extracted Key-Value Facts Grid */}
                     {analysis?.extractionResult ? (
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div className="p-3.5 rounded-xl border bg-background">
@@ -427,7 +416,6 @@ export default function PolicyDetailPage() {
                 </motion.div>
               )}
 
-              {/* VIEW 2: COVERAGE, EXCLUSIONS & FINE PRINT (SPACIOUS & ELEGANT SUB-TABS!) */}
               {activeTab === "terms" && (
                 <motion.div
                   key="terms-view"
@@ -442,7 +430,6 @@ export default function PolicyDetailPage() {
                       <h2 className="text-base font-bold text-foreground">Policy Terms, Included Coverage & Claim Do's / Don'ts</h2>
                       <p className="text-xs text-muted-foreground mt-0.5">Select a category below to explore itemized terms, Do's & Don'ts</p>
                     </div>
-                    {/* High-Contrast Interactive Category Selector Cards */}
                     {(() => {
                       const inc = analysis?.extractionResult?.includedCoverage || [
                         "Own damage caused by accidental external collision",
@@ -479,7 +466,6 @@ export default function PolicyDetailPage() {
                       return (
                         <div className="space-y-5">
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            {/* Option 1: Included Coverage */}
                             <button
                               type="button"
                               onClick={() => { setTermsSubTab("included"); setTermsExpanded(false); }}
@@ -503,7 +489,6 @@ export default function PolicyDetailPage() {
                               )}
                             </button>
 
-                            {/* Option 2: Claim Do's */}
                             <button
                               type="button"
                               onClick={() => { setTermsSubTab("dos"); setTermsExpanded(false); }}
@@ -527,7 +512,6 @@ export default function PolicyDetailPage() {
                               )}
                             </button>
 
-                            {/* Option 3: Claim Don'ts */}
                             <button
                               type="button"
                               onClick={() => { setTermsSubTab("donts"); setTermsExpanded(false); }}
@@ -552,7 +536,6 @@ export default function PolicyDetailPage() {
                             </button>
                           </div>
 
-                          {/* Sub-Tab Items Grid */}
                           <motion.div
                             key={termsSubTab}
                             initial={{ opacity: 0, y: 8 }}
@@ -717,7 +700,6 @@ export default function PolicyDetailPage() {
                             )}
                           </motion.div>
 
-                          {/* Show More / Show Less Toggle Button */}
                           {totalCount > 4 && (
                             <div className="pt-2 text-center">
                               <Button
@@ -745,7 +727,6 @@ export default function PolicyDetailPage() {
                 </motion.div>
               )}
 
-              {/* VIEW 3: POLICY OVERVIEW & PAYMENT SCHEDULE */}
               {activeTab === "overview" && (
                 <motion.div
                   key="overview-view"
@@ -787,7 +768,6 @@ export default function PolicyDetailPage() {
                       </div>
                     </div>
 
-                    {/* Linked Claims List */}
                     {linkedClaims.length > 0 && (
                       <div className="space-y-3 pt-2 border-t">
                         <h3 className="text-xs font-semibold text-foreground">Associated Policy Claims ({linkedClaims.length})</h3>

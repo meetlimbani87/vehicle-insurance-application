@@ -24,10 +24,6 @@ const policyStepObjectSchema = z.object({
   maxClaimsPerMonth: z.string().optional(),
 });
 
-// .refine() returns a ZodEffects, which doesn't support .merge() — so the
-// plain object version above is what gets merged into createPolicySchema,
-// and this refined version (with the cross-field date checks) is what
-// actually gets used for step-by-step wizard validation.
 export const policyStepSchema = policyStepObjectSchema
   .refine((data) => new Date(data.endDate) > new Date(data.startDate), {
     message: "End date must be after start date",

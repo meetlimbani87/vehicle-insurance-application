@@ -13,11 +13,10 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class SurveyorQuestionGuideDto {
-
     private String question;
-    private String intent; // Why surveyor asks this
-    private String recommendedAnswer; // How to answer accurately
-    
+    private String intent;
+    private String recommendedAnswer;
+
     @Builder.Default
     private List<String> documentsToKeepReady = new ArrayList<>();
 }

@@ -18,7 +18,6 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
       if (e.key === "Escape") onOpenChange(false);
     };
     document.addEventListener("keydown", handleKeyDown);
-    // Move focus into the dialog for keyboard and screen reader users.
     const raf = requestAnimationFrame(() => panelRef.current?.focus());
     return () => {
       document.removeEventListener("keydown", handleKeyDown);

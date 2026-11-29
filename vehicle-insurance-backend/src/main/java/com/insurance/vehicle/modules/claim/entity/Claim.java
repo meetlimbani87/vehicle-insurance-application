@@ -13,12 +13,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Vehicle make/model/registration are kept as a snapshot on the claim itself
- * (not read live off the linked Policy's Vehicle) since a claim should still
- * show the vehicle details as they were at the time of filing, even if the
- * vehicle record changes later.
- */
 @Entity
 @Table(name = "claims")
 @Data
@@ -26,7 +20,6 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Claim {
-
     @Id
     @GeneratedValue
     @Column(columnDefinition = "uuid", updatable = false, nullable = false)
@@ -48,8 +41,6 @@ public class Claim {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    // "Filed" | "Under Review" | "Approved" | "Rejected" | "Closed" - plain
-    // validated String, same convention as Policy.status's sibling fields
     @Column(nullable = false, length = 20)
     private String status;
 
@@ -59,10 +50,21 @@ public class Claim {
     @Column(name = "actual_amount")
     private Integer actualAmount;
 
+    @Column(name = "garage_quotation_amount")
+    private Integer garageQuotationAmount;
+
+    @Column(name = "garage_quotation_note", length = 500)
+    private String garageQuotationNote;
+
+    @Column(name = "surveyor_approved_amount")
+    private Integer surveyorApprovedAmount;
+
+    @Column(name = "surveyor_approved_note", length = 500)
+    private String surveyorApprovedNote;
+
     @Column(name = "filed_date", nullable = false)
     private LocalDate filedDate;
 
-    // Vehicle snapshot at time of filing (see class-level note)
     @Column(name = "vehicle_make", nullable = false, length = 100)
     private String vehicleMake;
 
@@ -72,21 +74,16 @@ public class Claim {
     @Column(name = "registration_no", nullable = false, length = 20)
     private String registrationNo;
 
-    // Null until a surveyor/AI assessment has actually run
     @Column(name = "damage_eligibility", length = 30)
     private String damageEligibility;
 
     @Column(name = "ai_confidence")
     private Integer aiConfidence;
 
-    // Individual damage points belong to this claim; cascade+orphanRemoval
-    // because a damage point never makes sense detached from its claim
     @OneToMany(mappedBy = "claim", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<ClaimDamagePoint> damagePoints = new ArrayList<>();
 
-    // Free-text progress notes, oldest first - kept simple as a string list
-    // rather than a separate timestamped table for this first pass
     @ElementCollection
     @CollectionTable(name = "claim_notes", joinColumns = @JoinColumn(name = "claim_id"))
     @Column(name = "note", columnDefinition = "TEXT")
@@ -94,7 +91,6 @@ public class Claim {
     @Builder.Default
     private List<String> notes = new ArrayList<>();
 
-    // URLs of uploaded accident/damage photos
     @ElementCollection
     @CollectionTable(name = "claim_photos", joinColumns = @JoinColumn(name = "claim_id"))
     @Column(name = "photo_url", length = 500)
@@ -102,7 +98,6 @@ public class Claim {
     @Builder.Default
     private List<String> photos = new ArrayList<>();
 
-    // URLs of uploaded supporting documents (FIR, driving license, etc.)
     @ElementCollection
     @CollectionTable(name = "claim_documents", joinColumns = @JoinColumn(name = "claim_id"))
     @Column(name = "document_url", length = 500)

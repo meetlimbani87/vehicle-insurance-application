@@ -16,7 +16,7 @@ import java.util.UUID;
 public class PolicyAiAnalysisResponse {
     private UUID id;
     private UUID policyId;
-    private String status; // PENDING, PROCESSING, COMPLETED, FAILED
+    private String status;
     private PolicyExtractionResult extractionResult;
     private List<PolicyDataConflictDto> conflicts;
     private String modelProvider;

@@ -10,12 +10,6 @@ interface State {
   hasError: boolean;
 }
 
-/**
- * Catches render-time errors anywhere below it in the tree.
- * Without this, an uncaught error unmounts the whole React tree and leaves
- * the user staring at a blank page with no way to recover except manually
- * editing the URL back to "/".
- */
 export default class ErrorBoundary extends Component<Props, State> {
   state: State = { hasError: false };
 

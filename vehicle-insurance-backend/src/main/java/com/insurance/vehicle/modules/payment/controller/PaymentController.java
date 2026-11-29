@@ -14,14 +14,12 @@ import java.util.List;
 @RestController
 @RequestMapping("/payments")
 public class PaymentController {
-
     private final PaymentService paymentService;
 
     public PaymentController(PaymentService paymentService) {
         this.paymentService = paymentService;
     }
 
-    // GET /api/payments - the current user's own payment records, or every record if they're an admin
     @GetMapping
     public ResponseEntity<List<PaymentResponse>> getPayments(@AuthenticationPrincipal CustomUserDetails currentUser) {
         return ResponseEntity.ok(paymentService.getPayments(currentUser.getUser()));

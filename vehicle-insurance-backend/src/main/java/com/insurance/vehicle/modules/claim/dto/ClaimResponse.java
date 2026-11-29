@@ -6,10 +6,6 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-/**
- * Shape matches the frontend's Claim interface field-for-field,
- * including top-level damage fields and nested damageAssessment structure.
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -35,6 +31,10 @@ public class ClaimResponse {
     private List<String> notes;
     private List<String> photos;
     private List<String> documents;
+    private Integer garageQuotationAmount;
+    private String garageQuotationNote;
+    private Integer surveyorApprovedAmount;
+    private String surveyorApprovedNote;
 
     @Data
     @NoArgsConstructor

@@ -28,7 +28,7 @@ export function useLogin() {
         body: JSON.stringify(data),
       }) as Promise<LoginResponse>,
     onSuccess: ({ token, user }) => {
-      qc.clear(); // Wipes previous user's query cache immediately
+      qc.clear();
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
       toast.success(`Welcome back, ${user.name}`);
@@ -69,7 +69,7 @@ export function useLogout() {
   const qc = useQueryClient();
 
   return () => {
-    qc.clear(); // Wipes current user's query cache
+    qc.clear();
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     toast.success("Logged out");

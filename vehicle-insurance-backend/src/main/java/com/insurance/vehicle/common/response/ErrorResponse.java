@@ -9,10 +9,6 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * Matches what the frontend's apiFetch() expects on a non-2xx response:
- * it does `err.json()` and reads `err.message`, so "message" must be top-level.
- */
 @Data
 @Builder
 @NoArgsConstructor

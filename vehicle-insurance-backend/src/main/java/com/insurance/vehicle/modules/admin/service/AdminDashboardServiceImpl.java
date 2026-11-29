@@ -18,11 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-// Dashboard numbers. All read-only counts/sums over Policy, Claim and Vehicle,
-// nothing new to store.
 @Service
 public class AdminDashboardServiceImpl implements AdminDashboardService {
-
     private static final List<String> CLAIMED_STATUSES = List.of("Approved", "Closed");
     private static final String[] MONTH_LABELS = {
             "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
@@ -58,9 +55,6 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         );
     }
 
-    // All 12 months of the current calendar year, Jan through Dec, months
-    // with no claims still included as a zero - matches the frontend chart's
-    // original fixed 12-bar layout rather than a rolling "last N months" window
     private List<MonthlyClaimCount> monthlyClaimsForCurrentYear() {
         int currentYear = Year.now().getValue();
         Map<Integer, Long> countsByMonth = claimRepository.findAll().stream()
@@ -75,8 +69,6 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
         return result;
     }
 
-    // Every registered vehicle, grouped by type, with the frontend's Title-Case
-    // display labels (stored value is the plain "two-wheeler" style string)
     private List<VehicleTypeCount> vehicleDistribution() {
         Map<String, Long> countsByType = vehicleRepository.findAll().stream()
                 .collect(Collectors.groupingBy(Vehicle::getVehicleType, LinkedHashMap::new, Collectors.counting()));

@@ -4,10 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-// Body of PATCH /api/users/me/password
 @Data
 public class ChangePasswordRequest {
-
     @NotBlank(message = "Current password is required")
     private String currentPassword;
 

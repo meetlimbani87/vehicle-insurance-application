@@ -46,7 +46,6 @@ export default function TermsAnalysisPage() {
     "Flood, cyclone, storm, inundation & landslide cover"
   ];
 
-  // Critical Claim Do's
   const claimDos: string[] = [
     "Take clear 360-degree photos and videos of vehicle damage, road position, and third-party license plates before moving vehicle.",
     "File a Police FIR / Intimation report immediately for major accidents, theft, vandalization, or third-party injuries.",
@@ -56,7 +55,6 @@ export default function TermsAnalysisPage() {
     "Verify surveyor credentials before handing over vehicle keys or signing any claim settlement discharge voucher."
   ];
 
-  // Critical Claim Don'ts
   const claimDonts: string[] = [
     "DO NOT attempt to crank or restart the engine if water entered the engine bay or flooded exhaust (hydrostatic lock risk).",
     "DO NOT start any repair work, disassembly, or paint work before the official insurance surveyor conducts physical inspection.",
@@ -76,7 +74,6 @@ export default function TermsAnalysisPage() {
     <motion.div variants={pageVariants} initial="initial" animate="animate" className="space-y-6 max-w-6xl mx-auto pb-12">
       <PageHeader title="Terms & Conditions Analysis" description="AI-powered structured policy terms, claim Do's, and critical Don'ts" />
 
-      {/* Select Policy Card */}
       <Card className="border bg-card shadow-2xs">
         <CardHeader>
           <CardTitle className="text-base font-bold flex items-center gap-2">
@@ -120,7 +117,6 @@ export default function TermsAnalysisPage() {
         </CardContent>
       </Card>
 
-      {/* AI Analysis Display */}
       {isLoadingAnalysis ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
@@ -147,17 +143,14 @@ export default function TermsAnalysisPage() {
             )}
           </div>
 
-          {/* Sub-Tabs Section */}
           <Card className="border bg-card p-6 rounded-2xl shadow-xs space-y-5">
             <div className="border-b pb-4">
               <h2 className="text-base font-bold text-foreground">Policy Terms, Included Coverage & Claim Do's / Don'ts</h2>
               <p className="text-xs text-muted-foreground mt-0.5">Click any category below to switch active view and explore itemized terms, Do's & Don'ts</p>
             </div>
 
-            {/* High-Contrast Interactive Category Selector Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              
-              {/* Option 1: Included Coverage */}
+
               <button
                 type="button"
                 onClick={() => { setTermsTab("included"); setExpanded(false); }}
@@ -183,7 +176,6 @@ export default function TermsAnalysisPage() {
                 )}
               </button>
 
-              {/* Option 2: Claim Do's */}
               <button
                 type="button"
                 onClick={() => { setTermsTab("dos"); setExpanded(false); }}
@@ -209,7 +201,6 @@ export default function TermsAnalysisPage() {
                 )}
               </button>
 
-              {/* Option 3: Claim Don'ts */}
               <button
                 type="button"
                 onClick={() => { setTermsTab("donts"); setExpanded(false); }}
@@ -237,7 +228,6 @@ export default function TermsAnalysisPage() {
 
             </div>
 
-            {/* Sub-Tab Items Display Grid */}
             <motion.div
               key={termsTab}
               initial={{ opacity: 0, y: 8 }}
@@ -245,7 +235,6 @@ export default function TermsAnalysisPage() {
               transition={{ duration: 0.2 }}
               className="space-y-3.5 pt-2"
             >
-              {/* TAB 1: INCLUDED COVERAGE */}
               {termsTab === "included" && (
                 <div className="space-y-3.5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -298,7 +287,6 @@ export default function TermsAnalysisPage() {
                 </div>
               )}
 
-              {/* TAB 2: CLAIM DO'S */}
               {termsTab === "dos" && (
                 <div className="space-y-3.5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -351,7 +339,6 @@ export default function TermsAnalysisPage() {
                 </div>
               )}
 
-              {/* TAB 3: CLAIM DON'TS */}
               {termsTab === "donts" && (
                 <div className="space-y-3.5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -405,7 +392,6 @@ export default function TermsAnalysisPage() {
               )}
             </motion.div>
 
-            {/* Show More / Show Less Toggle Button */}
             {totalCount > 4 && (
               <div className="pt-2 text-center">
                 <Button
@@ -428,7 +414,6 @@ export default function TermsAnalysisPage() {
             )}
           </Card>
 
-          {/* Additional Extracted Details */}
           <Card className="border bg-card p-5 rounded-2xl shadow-2xs">
             <CardHeader className="p-0 pb-3">
               <CardTitle className="text-sm font-bold">Extracted Policy Summary</CardTitle>

@@ -13,16 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.UUID;
 
-/**
- * Issues and validates real, signed JWTs (HS256).
- *
- * Token payload: subject = user id, plus "email" and "role" claims - enough
- * for JwtAuthenticationFilter to rebuild a SecurityContext without hitting
- * the DB on every request.
- */
 @Component
 public class JwtTokenProvider {
-
     private final SecretKey signingKey;
     private final long expirationMs;
 
@@ -77,7 +69,6 @@ public class JwtTokenProvider {
                     .parseSignedClaims(token)
                     .getPayload();
         } catch (ExpiredJwtException e) {
-            // Still surface expiry as an invalid-token case to the caller
             throw e;
         }
     }

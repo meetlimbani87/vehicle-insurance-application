@@ -15,4 +15,7 @@ public class ExtractedCoverageDto {
     private String coverageType;
     private String insuredDeclaredValue;
     private String deductible;
+    private String compulsoryDeductible;
+    private String voluntaryDeductible;
+    private java.util.List<String> addOns;
 }

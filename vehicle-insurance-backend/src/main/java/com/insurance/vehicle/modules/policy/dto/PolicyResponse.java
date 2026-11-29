@@ -6,9 +6,6 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-/**
- * Shape matches the frontend's Policy interface (src/mock/mockPolicies.ts) field-for-field.
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -7,6 +7,8 @@ import com.insurance.vehicle.common.exception.BadRequestException;
 import com.insurance.vehicle.common.exception.ForbiddenException;
 import com.insurance.vehicle.common.exception.ResourceNotFoundException;
 import com.insurance.vehicle.common.storage.LocalFileStorageService;
+import com.insurance.vehicle.modules.ai.service.AiFeedbackService;
+import com.insurance.vehicle.modules.ai.service.ClaimAssessmentService;
 import com.insurance.vehicle.modules.audit.service.AuditLogService;
 import com.insurance.vehicle.modules.claim.dto.*;
 import com.insurance.vehicle.modules.claim.entity.Claim;
@@ -28,12 +30,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-// Claim logic on top of ClaimRepository / ClaimTimelineRepository.
-// Damage assessment (points, eligibility, AI confidence) isn't handled here,
-// that's the AI module's job.
 @Service
 public class ClaimServiceImpl implements ClaimService {
-
     private final ClaimRepository claimRepository;
     private final ClaimTimelineRepository claimTimelineRepository;
     private final PolicyRepository policyRepository;
@@ -41,6 +39,8 @@ public class ClaimServiceImpl implements ClaimService {
     private final AuditLogService auditLogService;
     private final LocalFileStorageService fileStorageService;
     private final NotificationService notificationService;
+    private final AiFeedbackService aiFeedbackService;
+    private final ClaimAssessmentService claimAssessmentService;
 
     public ClaimServiceImpl(
             ClaimRepository claimRepository,
@@ -49,7 +49,9 @@ public class ClaimServiceImpl implements ClaimService {
             ClaimMapper claimMapper,
             AuditLogService auditLogService,
             LocalFileStorageService fileStorageService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            AiFeedbackService aiFeedbackService,
+            ClaimAssessmentService claimAssessmentService
     ) {
         this.claimRepository = claimRepository;
         this.claimTimelineRepository = claimTimelineRepository;
@@ -58,11 +60,10 @@ public class ClaimServiceImpl implements ClaimService {
         this.auditLogService = auditLogService;
         this.fileStorageService = fileStorageService;
         this.notificationService = notificationService;
+        this.aiFeedbackService = aiFeedbackService;
+        this.claimAssessmentService = claimAssessmentService;
     }
 
-    // Needs @Transactional: notes/photos/documents on Claim are lazy collections and
-    // open-in-view is off, so ClaimMapper's getNotes()/getPhotos()/getDocuments()
-    // would throw LazyInitializationException (-> 500). Same fix as PolicyServiceImpl.
     @Override
     @Transactional(readOnly = true)
     public List<ClaimResponse> getClaims(User currentUser) {
@@ -90,9 +91,6 @@ public class ClaimServiceImpl implements ClaimService {
                 .toList();
     }
 
-    // Validates the policy is really the current user's and is active, snapshots
-    // the vehicle details onto the claim, generates a unique claim number, then
-    // records both a timeline entry and an audit log entry in the same transaction.
     @Override
     @Transactional
     public ClaimResponse createClaim(User currentUser, ClaimCreateRequest request, String ipAddress) {
@@ -129,7 +127,6 @@ public class ClaimServiceImpl implements ClaimService {
         return claimMapper.toResponse(saved);
     }
 
-    // Admin-only: moves the claim to a new status, with a matching audit action per status
     @Override
     @Transactional
     public ClaimResponse updateStatus(UUID id, User currentUser, ClaimStatusUpdateRequest request, String ipAddress) {
@@ -139,16 +136,16 @@ public class ClaimServiceImpl implements ClaimService {
         claim.setStatus(newStatus);
         Claim saved = claimRepository.save(claim);
 
+        aiFeedbackService.recordDecision(saved, currentUser, newStatus);
+
         recordTimelineEvent(saved, newStatus, "Status changed to " + newStatus);
         auditLogService.record(currentUser, actionForStatus(newStatus), "Claim", saved.getId().toString(), ipAddress);
-        // Notify the claimant (not the admin who made the change) that their claim moved
         notificationService.notify(saved.getPolicy().getUser(), "claim", "Claim " + newStatus,
                 "Your claim " + saved.getClaimNumber() + " is now " + newStatus.toLowerCase() + ".", iconForStatus(newStatus));
 
         return claimMapper.toResponse(saved);
     }
 
-    // The claimant (or admin) records what was actually settled, once the claim is Approved
     @Override
     @Transactional
     public ClaimResponse updateActualAmount(UUID id, User currentUser, ClaimActualAmountRequest request, String ipAddress) {
@@ -164,6 +161,7 @@ public class ClaimServiceImpl implements ClaimService {
 
         claim.setActualAmount(request.getActualAmount());
         Claim saved = claimRepository.save(claim);
+        aiFeedbackService.recordSettlement(saved);
 
         recordTimelineEvent(saved, saved.getStatus(), "Actual settlement amount recorded: " + request.getActualAmount());
         auditLogService.record(currentUser, AuditAction.PAYMENT, "Claim", saved.getId().toString(), ipAddress);
@@ -171,7 +169,38 @@ public class ClaimServiceImpl implements ClaimService {
         return claimMapper.toResponse(saved);
     }
 
-    // The claimant (or admin) closes the case out, once it's approved and settled
+    @Override
+    @Transactional
+    public ClaimResponse setGarageQuotation(UUID id, User currentUser, ClaimCostEntryRequest request, String ipAddress) {
+        Claim claim = findClaimOrThrow(id);
+        assertCanManage(claim, currentUser);
+        claim.setGarageQuotationAmount(request.getAmount());
+        claim.setGarageQuotationNote(request.getNote());
+        Claim saved = claimRepository.save(claim);
+        recordTimelineEvent(saved, saved.getStatus(), "Garage quotation recorded: " + request.getAmount()
+                + (request.getNote() != null && !request.getNote().isBlank() ? " (" + request.getNote() + ")" : "") + " by " + currentUser.getName());
+        auditLogService.record(currentUser, AuditAction.UPDATE, "Claim", saved.getId().toString(), ipAddress);
+        claimAssessmentService.recalculateCosts(saved);
+        return claimMapper.toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public ClaimResponse setSurveyorApprovedAmount(UUID id, User currentUser, ClaimCostEntryRequest request, String ipAddress) {
+        if (!isAdmin(currentUser)) {
+            throw new ForbiddenException("Only an admin can record the surveyor-approved cost");
+        }
+        Claim claim = findClaimOrThrow(id);
+        claim.setSurveyorApprovedAmount(request.getAmount());
+        claim.setSurveyorApprovedNote(request.getNote());
+        Claim saved = claimRepository.save(claim);
+        recordTimelineEvent(saved, saved.getStatus(), "Surveyor-approved repair cost recorded: " + request.getAmount()
+                + (request.getNote() != null && !request.getNote().isBlank() ? " (" + request.getNote() + ")" : "") + " by " + currentUser.getName());
+        auditLogService.record(currentUser, AuditAction.UPDATE, "Claim", saved.getId().toString(), ipAddress);
+        claimAssessmentService.recalculateCosts(saved);
+        return claimMapper.toResponse(saved);
+    }
+
     @Override
     @Transactional
     public ClaimResponse closeCase(UUID id, User currentUser, String ipAddress) {
@@ -237,14 +266,11 @@ public class ClaimServiceImpl implements ClaimService {
         return claimMapper.toResponse(saved);
     }
 
-    // --- helpers ---
-
     private Claim findClaimOrThrow(UUID id) {
         return claimRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Claim not found"));
     }
 
-    // A policy that both exists and actually belongs to the requesting user
     private Policy resolveOwnedPolicy(String policyId, User currentUser) {
         UUID uuid;
         try {
@@ -260,7 +286,6 @@ public class ClaimServiceImpl implements ClaimService {
         return user.getRole() == UserRole.ADMIN;
     }
 
-    // A customer may only view/manage their own claim; an admin may view/manage any
     private boolean isOwner(Claim claim, User user) {
         return claim.getPolicy().getUser().getId().equals(user.getId());
     }
@@ -285,8 +310,6 @@ public class ClaimServiceImpl implements ClaimService {
                 .build());
     }
 
-    // Approve/Reject/Close map to their matching audit action; anything else
-    // (e.g. "Under Review") is a plain update
     private AuditAction actionForStatus(String status) {
         return switch (status) {
             case "Approved" -> AuditAction.APPROVE;
@@ -296,7 +319,6 @@ public class ClaimServiceImpl implements ClaimService {
         };
     }
 
-    // Matching lucide-react icon name for each status, for the notification bell
     private String iconForStatus(String status) {
         return switch (status) {
             case "Approved" -> "CheckCircle";
@@ -306,7 +328,6 @@ public class ClaimServiceImpl implements ClaimService {
         };
     }
 
-    // "CLM-2026-4821", retrying on the (extremely unlikely) chance of a collision
     private String generateClaimNumber() {
         String candidate;
         do {

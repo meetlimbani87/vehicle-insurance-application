@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { Toaster } from "sonner";
+import LocalFallbackDialog from "@/components/ai/LocalFallbackDialog";
 import { RouterProvider } from "react-router";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { Shield } from "lucide-react";
@@ -47,6 +48,7 @@ export default function App() {
         <ErrorBoundary>
           <RouterProvider router={router} />
         </ErrorBoundary>
+        <LocalFallbackDialog />
         <Toaster richColors position="top-right" closeButton />
       </QueryClientProvider>
     </MotionConfig>

@@ -8,19 +8,17 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.UUID;
 
 public interface AiPolicyAnalysisService {
+    default PolicyAiAnalysisResponse analyzePolicyDocument(UUID policyId, User currentUser, String documentUrl) {
+        return analyzePolicyDocument(policyId, currentUser, documentUrl, null);
+    }
 
-    /**
-     * Runs AI policy document extraction on an uploaded document belonging to the specified policy.
-     */
-    PolicyAiAnalysisResponse analyzePolicyDocument(UUID policyId, User currentUser, String documentUrl);
+    PolicyAiAnalysisResponse analyzePolicyDocument(UUID policyId, User currentUser, String documentUrl, String mode);
 
-    /**
-     * Gets the latest AI analysis for a policy, enforcing ownership/admin security.
-     */
     PolicyAiAnalysisResponse getLatestAnalysis(UUID policyId, User currentUser);
 
-    /**
-     * Extracts policy information from an uploaded document file before policy creation (for auto-filling the form).
-     */
-    PolicyExtractionResult extractPreview(MultipartFile file);
+    default PolicyExtractionResult extractPreview(MultipartFile file) {
+        return extractPreview(file, null);
+    }
+
+    PolicyExtractionResult extractPreview(MultipartFile file, String mode);
 }

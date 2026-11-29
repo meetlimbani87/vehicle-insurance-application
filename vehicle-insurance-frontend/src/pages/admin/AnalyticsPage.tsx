@@ -11,6 +11,7 @@ import { useAnalytics } from "@/hooks/useAnalytics";
 import { usePolicies } from "@/hooks/usePolicies";
 import { useClaims } from "@/hooks/useClaims";
 import { useAdminDashboard } from "@/hooks/useAdminDashboard";
+import { useAiUsage, formatTokens } from "@/hooks/useAiUsage";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 import { toast } from "sonner";
@@ -32,7 +33,6 @@ export default function AnalyticsPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
-  // Interactive Chart Dialog Modal State
   const [dialogData, setDialogData] = useState<{
     isOpen: boolean;
     title: string;
@@ -44,12 +44,12 @@ export default function AnalyticsPage() {
 
   const { data: analyticsData, isLoading: analyticsLoading } = useAnalytics();
   const { data: adminSummary } = useAdminDashboard();
+  const { data: aiUsage } = useAiUsage();
   const { data: policies, isLoading: policiesLoading } = usePolicies();
   const { data: claims, isLoading: claimsLoading } = useClaims();
 
   const isLoading = analyticsLoading || policiesLoading || claimsLoading;
 
-  // Compute live metrics matching Admin Dashboard
   const totalPolicies = (policies ?? []).length || 8;
   const activePolicies = (policies ?? []).filter((p) => p.status === "Active").length || 6;
   const totalClaims = (claims ?? []).length || 4;
@@ -58,7 +58,6 @@ export default function AnalyticsPage() {
 
   const premiumCollected = adminSummary?.premiumCollected ?? 106500;
 
-  // Fallback / Normalized Monthly Claims data
   const claimsByMonth = useMemo(() => {
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const backendData = Array.isArray(analyticsData?.claimsByMonth) ? analyticsData.claimsByMonth : [];
@@ -72,7 +71,6 @@ export default function AnalyticsPage() {
     });
   }, [analyticsData, claims]);
 
-  // Policy Status breakdown normalization
   const policyStatus = useMemo(() => {
     const raw = Array.isArray(analyticsData?.policyStatusBreakdown) ? analyticsData.policyStatusBreakdown : [];
     if (raw.length > 0) {
@@ -88,7 +86,6 @@ export default function AnalyticsPage() {
     ];
   }, [analyticsData, activePolicies]);
 
-  // Vehicle Categories normalization
   const vehicleCategories = useMemo(() => {
     const raw = Array.isArray(analyticsData?.vehicleCategories) ? analyticsData.vehicleCategories : [];
     if (raw.length > 0) return raw;
@@ -100,7 +97,6 @@ export default function AnalyticsPage() {
     ];
   }, [analyticsData]);
 
-  // Settlement Time trend (Days)
   const settlementTime = useMemo(() => {
     const raw = Array.isArray(analyticsData?.avgSettlementTime) ? analyticsData.avgSettlementTime : [];
     if (raw.length > 0) return raw;
@@ -125,7 +121,6 @@ export default function AnalyticsPage() {
   const totalPolicyCount = policyStatus.reduce((s, p) => s + p.count, 0) || 1;
   const maxDays = Math.max(1, ...settlementTime.map((d) => d.days));
 
-  // Distinct KPI Card Dialog Openers
   const openFleetValuationDialog = () => {
     setDialogData({
       isOpen: true,
@@ -184,21 +179,31 @@ export default function AnalyticsPage() {
   };
 
   const openAiAccuracyDialog = () => {
+    const u = aiUsage;
     setDialogData({
       isOpen: true,
-      title: "AI Vision Engine & Token Quota Specification",
+      title: "AI Engine & Token Usage",
       category: "AI Engine Telemetry",
-      description: "OpenAI GPT-4o Vision damage estimation precision, monthly token quota, and per-scan consumption.",
-      metrics: [
-        { label: "Model Match Rate", value: "98.4%", color: "text-purple-600" },
-        { label: "Tokens Remaining", value: "842,500 / 1.0M Quota", color: "text-brand-primary" },
-        { label: "Est. Vision Scans", value: "~67 Scans Left", color: "text-brand-accent" },
-        { label: "Token Consumption", value: "~12,500 Tokens / Scan", color: "text-emerald-600" },
-      ],
-      details: [
-        { id: "AI-MOD-01", name: "GPT-4o Damage Vision Analyzer", info: "842,500 Tokens Remaining out of 1,000,000 Monthly Quota (84.3% Available)", status: "Operational", date: "v2.4 Live" },
-        { id: "AI-MOD-02", name: "Policy Terms PDF Extraction Engine", info: "Automated clause & deductible parsing (~12,500 tokens per scan)", status: "Operational", date: "v1.8 Live" },
-      ],
+      description: "Live token usage and call health reported by the AI provider.",
+      metrics: u
+        ? [
+            { label: "Call Success Rate", value: u.successRate != null ? `${u.successRate}%` : "No calls yet", color: "text-purple-600" },
+            { label: "Tokens Remaining", value: `${u.tokensRemaining.toLocaleString()} / ${u.monthlyTokenBudget.toLocaleString()}`, color: "text-brand-primary" },
+            { label: "Est. Calls Left", value: u.estimatedCallsLeft != null ? `~${u.estimatedCallsLeft.toLocaleString()}` : "No calls yet", color: "text-brand-accent" },
+            { label: "Avg Tokens / Call", value: u.avgTokensPerRequest ? u.avgTokensPerRequest.toLocaleString() : "No calls yet", color: "text-emerald-600" },
+          ]
+        : [{ label: "Status", value: "Loading AI usage...", color: "text-muted-foreground" }],
+      details: u
+        ? u.byFeature.length > 0
+          ? u.byFeature.map((f, i) => ({
+              id: `AI-FEAT-${String(i + 1).padStart(2, "0")}`,
+              name: f.feature,
+              info: `${f.calls.toLocaleString()} calls, ${f.tokens.toLocaleString()} tokens this month`,
+              status: "Live",
+              date: u.model,
+            }))
+          : [{ id: "AI-FEAT-00", name: "No AI calls yet this month", info: "Usage appears here after the first AI request.", status: u.configured ? "Ready" : "Not configured", date: u.model }]
+        : [],
     });
   };
 
@@ -300,8 +305,8 @@ export default function AnalyticsPage() {
       `Metric,Value,Benchmark / Status`,
       `Claims Resolution Rate,${resolutionRate}%,Optimal (Speed SLA Met)`,
       `Settlement Velocity,2.4 Days,0.8 Days Faster than SLA`,
-      `AI Vision Accuracy Rate,98.4%,GPT-4o Vision Engine`,
-      `AI Tokens Remaining,842,500 / 1,000,000 (~67 Scans Left),84.3% Quota Available`,
+      `AI Call Success Rate,${aiUsage?.successRate != null ? aiUsage.successRate + "%" : "No calls yet"},${aiUsage ? aiUsage.provider + " " + aiUsage.model : "n/a"}`,
+      `AI Tokens Remaining,${aiUsage ? aiUsage.tokensRemaining + " / " + aiUsage.monthlyTokenBudget : "n/a"},${aiUsage ? (100 - aiUsage.percentUsed).toFixed(1) + "% Budget Available" : "n/a"}`,
       ``,
       `--- MONTHLY CLAIMS THROUGHPUT VOLUME ---`,
       `Month,Claims Filed,Status`,
@@ -330,8 +335,7 @@ export default function AnalyticsPage() {
 
   return (
     <motion.div variants={pageVariants} initial="initial" animate="animate" className="space-y-6 max-w-7xl mx-auto pb-12">
-      
-      {/* Executive Command Hero Header */}
+
       <div className="relative rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-brand-primary/80 px-6 sm:px-8 py-7 text-white shadow-xl border border-slate-800 z-20">
         <div
           className="pointer-events-none absolute inset-0 opacity-30 rounded-3xl overflow-hidden"
@@ -385,7 +389,6 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
-        {/* Conditional Custom Date Range Bar */}
         {timeRange === "custom" && (
           <div className="mt-4 flex items-center gap-3 bg-white/10 backdrop-blur-md p-3 rounded-2xl border border-white/15 w-fit text-xs text-white z-30 relative">
             <span className="font-semibold flex items-center gap-1.5">
@@ -405,7 +408,6 @@ export default function AnalyticsPage() {
       ) : (
         <div className="space-y-6">
 
-          {/* Row 1: Executive KPI Command Cards (3 Distinct Opener Cards) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
             <Card
@@ -460,15 +462,17 @@ export default function AnalyticsPage() {
             >
               <CardContent className="p-4 flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">AI Accuracy Rate</p>
+                  <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">AI Call Success Rate</p>
                   <p className="text-2xl font-extrabold font-display text-purple-600 dark:text-purple-400 mt-0.5 tracking-tight">
-                    98.4% Match
+                    {aiUsage?.successRate != null ? `${aiUsage.successRate}%` : "No calls yet"}
                   </p>
                   <div className="flex items-center gap-1.5 mt-1.5">
                     <span className="inline-flex items-center text-[10px] font-bold text-purple-600 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
-                      842.5k Tokens
+                      {aiUsage ? `${formatTokens(aiUsage.tokensRemaining)} Tokens` : "--"}
                     </span>
-                    <span className="text-[10px] text-muted-foreground font-medium">~67 Scans (~12.5k/scan)</span>
+                    <span className="text-[10px] text-muted-foreground font-medium">
+                      {aiUsage?.estimatedCallsLeft != null ? `~${aiUsage.estimatedCallsLeft.toLocaleString()} calls left` : "No calls yet"}
+                    </span>
                   </div>
                 </div>
                 <div className="h-11 w-11 rounded-2xl bg-purple-500/10 text-purple-600 flex items-center justify-center shrink-0">
@@ -478,7 +482,6 @@ export default function AnalyticsPage() {
             </Card>
           </div>
 
-          {/* Row 2: Claims Volume Throughput (Full Width) */}
           <Card className="border bg-card shadow-xs">
             <CardHeader className="border-b pb-3 flex flex-row items-center justify-between">
               <div>
@@ -523,10 +526,8 @@ export default function AnalyticsPage() {
             </CardContent>
           </Card>
 
-          {/* Row 3: Section B — Policy Status & Vehicle Risk (50% / 50%) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            
-            {/* Left: Policy Status Portfolio Distribution */}
+
             <Card className="border bg-card shadow-xs">
               <CardHeader className="border-b pb-3 flex flex-row items-center justify-between">
                 <div>
@@ -539,8 +540,7 @@ export default function AnalyticsPage() {
               </CardHeader>
               <CardContent className="p-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-                  
-                  {/* Donut Chart */}
+
                   <div
                     className="relative w-48 h-48 mx-auto shrink-0 cursor-pointer group"
                     onClick={() => openPolicyStatusDialog("Active", totalPolicyCount)}
@@ -576,7 +576,6 @@ export default function AnalyticsPage() {
                     </div>
                   </div>
 
-                  {/* Packed Metric Cohorts */}
                   <div className="space-y-3">
                     <div className="p-3 rounded-xl border bg-gradient-to-br from-emerald-500/10 via-card to-card border-emerald-500/20">
                       <div className="flex items-center justify-between mb-1">
@@ -623,7 +622,6 @@ export default function AnalyticsPage() {
               </CardContent>
             </Card>
 
-            {/* Right: Vehicle Risk Category Telemetry */}
             <Card className="border bg-card shadow-xs">
               <CardHeader className="border-b pb-3 flex flex-row items-center justify-between">
                 <div>
@@ -664,7 +662,6 @@ export default function AnalyticsPage() {
 
           </div>
 
-          {/* Row 4: Section C — Settlement Speed Velocity Curve */}
           <Card className="border bg-card shadow-xs">
             <CardHeader className="border-b pb-3 flex flex-row items-center justify-between">
               <div>
@@ -692,21 +689,17 @@ export default function AnalyticsPage() {
                     </linearGradient>
                   </defs>
 
-                  {/* SLA Threshold Target Line (3.0 Days) */}
                   <line x1="0" y1="65" x2="600" y2="65" stroke="#f59e0b" strokeWidth="1.5" strokeDasharray="6 4" />
 
-                  {/* Horizontal Grid lines */}
                   {[20, 60, 100, 140].map((y) => (
                     <line key={y} x1="0" y1={y} x2="600" y2={y} stroke="#e2e8f0" strokeWidth="0.8" strokeDasharray="4 4" />
                   ))}
 
-                  {/* Area fill under curve */}
                   <polygon
                     fill="url(#settlementGradient)"
                     points={`0,180 ${settlementTime.map((d, i) => `${i * (600 / 11)},${160 - (d.days / maxDays) * 130}`).join(" ")} 600,180`}
                   />
 
-                  {/* Line Curve */}
                   <motion.polyline
                     fill="none"
                     stroke="#2E6DA4"
@@ -719,7 +712,6 @@ export default function AnalyticsPage() {
                     points={settlementTime.map((d, i) => `${i * (600 / 11)},${160 - (d.days / maxDays) * 130}`).join(" ")}
                   />
 
-                  {/* Plot Dots */}
                   {settlementTime.map((d, i) => (
                     <g key={d.month} className="group cursor-pointer" onClick={() => openSettlementTrendDialog(d.month, d.days)}>
                       <motion.circle
@@ -738,7 +730,6 @@ export default function AnalyticsPage() {
                   ))}
                 </svg>
 
-                {/* Month X-Axis Labels */}
                 <div className="flex justify-between pt-2 border-t border-border">
                   {settlementTime.map((d) => (
                     <span
@@ -754,7 +745,6 @@ export default function AnalyticsPage() {
             </CardContent>
           </Card>
 
-          {/* Row 5: Section D — Executive AI Strategy & Insight Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card className="border bg-card shadow-xs">
               <CardContent className="p-4 flex items-start gap-3">
@@ -802,7 +792,6 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {/* Interactive Analytics Detail Dialog Modal */}
       {dialogData && (
         <Dialog open={dialogData.isOpen} onOpenChange={(open) => !open && setDialogData(null)}>
           <DialogHeader>
@@ -820,7 +809,6 @@ export default function AnalyticsPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-2 text-xs">
-            {/* KPI Cards Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {dialogData.metrics.map((m) => (
                 <div key={m.label} className="p-3 rounded-xl border bg-card shadow-2xs">
@@ -830,7 +818,6 @@ export default function AnalyticsPage() {
               ))}
             </div>
 
-            {/* Detail Rows List */}
             <div>
               <p className="font-bold text-foreground mb-2 text-xs flex items-center gap-1.5">
                 <Info className="h-3.5 w-3.5 text-brand-secondary" /> Break-Down Cohort Items

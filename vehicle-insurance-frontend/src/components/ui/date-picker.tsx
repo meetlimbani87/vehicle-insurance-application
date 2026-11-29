@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 
 interface DatePickerProps {
   id?: string;
-  value?: string; // YYYY-MM-DD format
+  value?: string;
   onChange: (value: string) => void;
-  min?: string; // YYYY-MM-DD format
-  max?: string; // YYYY-MM-DD format
+  min?: string;
+  max?: string;
   placeholder?: string;
   className?: string;
   disabled?: boolean;
@@ -46,16 +46,13 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const yearsListRef = useRef<HTMLDivElement>(null);
 
-  // Parse current selected date
   const selectedDate = value ? new Date(value + "T00:00:00") : null;
   const isValidSelected = selectedDate && !isNaN(selectedDate.getTime());
 
-  // Current calendar view month and year
   const initialViewDate = isValidSelected ? selectedDate : new Date();
   const [viewYear, setViewYear] = useState(initialViewDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialViewDate.getMonth());
 
-  // Update view when value changes
   useEffect(() => {
     if (value) {
       const parsed = new Date(value + "T00:00:00");
@@ -66,7 +63,6 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     }
   }, [value]);
 
-  // Close calendar popover on click outside or ESC
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
@@ -91,7 +87,6 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     };
   }, [isOpen]);
 
-  // Scroll active year into view when years mode opens
   useEffect(() => {
     if (viewMode === "years" && yearsListRef.current) {
       const activeYearBtn = yearsListRef.current.querySelector("[data-selected='true']");
@@ -146,11 +141,9 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     setViewMode("days");
   };
 
-  // Calculate days in month
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
 
-  // Range helper
   const isDateDisabled = (day: number) => {
     const m = String(viewMonth + 1).padStart(2, "0");
     const d = String(day).padStart(2, "0");
@@ -178,13 +171,11 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     );
   };
 
-  // Generate Year options (1970 to +20 years)
   const currentYear = new Date().getFullYear();
   const yearOptions = Array.from({ length: 75 }, (_, i) => currentYear - 55 + i);
 
   return (
     <div ref={containerRef} className={cn("relative inline-block w-full", className)}>
-      {/* Input Trigger Box */}
       <div
         id={id}
         tabIndex={disabled ? -1 : 0}
@@ -231,14 +222,12 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         )}
       </div>
 
-      {/* Custom Popover Calendar Overlay */}
       {isOpen && (
         <div
           role="dialog"
           aria-label="Date Picker Calendar"
           className="absolute z-50 mt-1.5 w-[280px] rounded-xl border border-border bg-card p-3 shadow-xl animate-in fade-in-50 zoom-in-95"
         >
-          {/* Header Controls */}
           <div className="flex items-center justify-between gap-1 mb-3">
             {viewMode === "days" ? (
               <button
@@ -260,7 +249,6 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               </button>
             )}
 
-            {/* Custom Month & Year Title Triggers */}
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -301,10 +289,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             )}
           </div>
 
-          {/* VIEW MODE 1: DAY GRID */}
           {viewMode === "days" && (
             <>
-              {/* Weekday Headers */}
               <div className="grid grid-cols-7 gap-1 text-center mb-1">
                 {DAY_NAMES.map((day) => (
                   <span key={day} className="text-[11px] font-semibold text-muted-foreground">
@@ -313,7 +299,6 @@ export const DatePicker: React.FC<DatePickerProps> = ({
                 ))}
               </div>
 
-              {/* Day Grid */}
               <div className="grid grid-cols-7 gap-1 text-center">
                 {Array.from({ length: firstDayOfWeek }).map((_, i) => (
                   <div key={`empty-${i}`} className="h-8 w-8" />
@@ -347,7 +332,6 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             </>
           )}
 
-          {/* VIEW MODE 2: CUSTOM MONTH SELECTOR GRID */}
           {viewMode === "months" && (
             <div className="grid grid-cols-3 gap-2 py-2">
               {MONTH_NAMES_SHORT.map((monthName, idx) => {
@@ -374,7 +358,6 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             </div>
           )}
 
-          {/* VIEW MODE 3: CUSTOM YEAR SELECTOR SCROLLABLE GRID */}
           {viewMode === "years" && (
             <div
               ref={yearsListRef}
@@ -405,7 +388,6 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             </div>
           )}
 
-          {/* Footer Shortcuts: Today & Clear */}
           <div className="flex items-center justify-between border-t border-border mt-3 pt-2">
             <button
               type="button"

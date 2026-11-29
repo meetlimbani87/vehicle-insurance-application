@@ -13,15 +13,8 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/**
- * Runs whenever Spring Security rejects a request to a locked-down endpoint
- * (no/invalid JWT). Without this, Spring's default entry point returns an
- * empty body, which breaks apiFetch() on the frontend (it expects a JSON
- * "message" field even on errors) - so this reuses the same ErrorResponse shape.
- */
 @Component
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
-
     private final ObjectMapper objectMapper;
 
     public JwtAuthenticationEntryPoint(ObjectMapper objectMapper) {

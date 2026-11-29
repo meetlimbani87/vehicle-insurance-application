@@ -40,6 +40,7 @@ export interface PolicyExtractionResult {
   specialConditions?: string[];
   warnings?: string[];
   confidence?: number;
+  source?: string | null;
 }
 
 export interface PolicyDataConflict {
@@ -97,9 +98,10 @@ export function useAnalyzePolicy() {
 
 export function useExtractPolicyDocumentPreview() {
   return useMutation({
-    mutationFn: async (file: File): Promise<PolicyExtractionResult> => {
+    mutationFn: async ({ file, mode }: { file: File; mode?: "local" }): Promise<PolicyExtractionResult> => {
       const formData = new FormData();
       formData.append("file", file);
+      if (mode) formData.append("mode", mode);
       return apiFetch("/policies/extract-preview", {
         method: "POST",
         body: formData,

@@ -4,10 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * Shape matches exactly what the frontend's useLogin()/useCurrentUser() expect:
- * { token, user: { id, name, email, role, phone } }
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -22,7 +18,7 @@ public class AuthResponse {
         private String id;
         private String name;
         private String email;
-        private String role; // "user" | "admin" (lowercase, matches frontend type)
+        private String role;
         private String phone;
     }
 }

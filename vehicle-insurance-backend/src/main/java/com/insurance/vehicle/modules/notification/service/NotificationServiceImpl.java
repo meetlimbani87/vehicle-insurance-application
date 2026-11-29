@@ -12,11 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
-// In-app notifications only for now.
-// TODO: email sending, needs SMTP credentials first.
 @Service
 public class NotificationServiceImpl implements NotificationService {
-
     private final NotificationRepository notificationRepository;
     private final NotificationMapper notificationMapper;
 
@@ -50,8 +47,6 @@ public class NotificationServiceImpl implements NotificationService {
         notificationRepository.saveAll(unread);
     }
 
-    // Fire-and-forget style, same as AuditLogService.record: called after another
-    // action already succeeded, never blocks or rolls back that action
     @Override
     @Transactional
     public void notify(User recipient, String type, String title, String message, String icon) {

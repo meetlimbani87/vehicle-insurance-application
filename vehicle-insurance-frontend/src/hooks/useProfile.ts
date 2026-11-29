@@ -9,16 +9,10 @@ export interface UserProfile {
   phone: string;
   address: string | null;
   role: "user" | "admin";
-  emailNotifications: boolean;
-  smsNotifications: boolean;
-  inAppNotifications: boolean;
 }
 
 const PROFILE_KEY = ["profile"];
 
-// Keeps the cached login-time snapshot (used by useCurrentUser() everywhere
-// else in the app, e.g. the header) in sync after a profile edit, without
-// needing to convert every consumer of useCurrentUser() to an async query.
 function syncLocalUserCache(profile: UserProfile) {
   const stored = localStorage.getItem("user");
   if (!stored) return;
@@ -26,7 +20,6 @@ function syncLocalUserCache(profile: UserProfile) {
     const cached = JSON.parse(stored);
     localStorage.setItem("user", JSON.stringify({ ...cached, name: profile.name, phone: profile.phone }));
   } catch {
-    // ignore malformed cache, nothing to sync
   }
 }
 
@@ -56,19 +49,6 @@ export function useChangePassword() {
     mutationFn: (data: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
       apiFetch("/users/me/password", { method: "PATCH", body: JSON.stringify(data) }),
     onSuccess: () => toast.success("Password changed successfully"),
-    onError: (err: Error) => toast.error(err.message),
-  });
-}
-
-export function useUpdateNotificationPreferences() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (data: { emailNotifications: boolean; smsNotifications: boolean; inAppNotifications: boolean }) =>
-      apiFetch("/users/me/notification-preferences", { method: "PATCH", body: JSON.stringify(data) }) as Promise<UserProfile>,
-    onSuccess: (profile) => {
-      qc.setQueryData(PROFILE_KEY, profile);
-      toast.success("Notification preferences updated");
-    },
     onError: (err: Error) => toast.error(err.message),
   });
 }

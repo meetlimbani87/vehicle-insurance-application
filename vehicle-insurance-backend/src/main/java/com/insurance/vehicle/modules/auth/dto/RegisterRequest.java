@@ -7,7 +7,6 @@ import lombok.Data;
 
 @Data
 public class RegisterRequest {
-
     @NotBlank(message = "Name is required")
     @Size(min = 2, message = "Name is required")
     private String name;

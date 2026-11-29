@@ -19,15 +19,6 @@ interface SelectProps {
   "aria-describedby"?: string;
 }
 
-/**
- * A custom listbox rather than a native <select> — there's no Radix/headless-UI
- * in this project, and a native <select>'s open dropdown is rendered by the OS
- * and can't be restyled at all (only its closed-state trigger can), which is
- * why every dropdown in the app looked plain. This preserves the exact same
- * props (value/onChange/options/placeholder) as a drop-in replacement, so no
- * call site needs to change — onChange still receives a { target: { value } }
- * shape like a real <select> event would.
- */
 const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
   ({ id, value, onChange, options, placeholder, className, disabled, ...aria }, ref) => {
     const [open, setOpen] = React.useState(false);
@@ -97,7 +88,6 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
       }
     };
 
-    // Keep the active option scrolled into view as the person navigates by keyboard
     React.useEffect(() => {
       if (open && listRef.current) {
         const activeEl = listRef.current.children[activeIndex] as HTMLElement | undefined;

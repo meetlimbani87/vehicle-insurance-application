@@ -13,24 +13,20 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-// Everything here is admin-only - see SecurityConfig's .hasRole("ADMIN") on /admin/**
 @RestController
 @RequestMapping("/admin/users")
 public class AdminUserController {
-
     private final AdminUserService adminUserService;
 
     public AdminUserController(AdminUserService adminUserService) {
         this.adminUserService = adminUserService;
     }
 
-    // GET /api/admin/users - every user in the system
     @GetMapping
     public ResponseEntity<List<AdminUserListResponse>> getAllUsers() {
         return ResponseEntity.ok(adminUserService.getAllUsers());
     }
 
-    // PATCH /api/admin/users/{id}/status - suspend or reactivate an account
     @PatchMapping("/{id}/status")
     public ResponseEntity<AdminUserListResponse> updateStatus(
             @PathVariable UUID id,

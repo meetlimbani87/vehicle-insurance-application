@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { toast } from "sonner";
-import type { User } from "@/mock/mockUsers";
+import type { User } from "@/types/user";
 import { apiFetch } from "@/lib/api";
 
 export function useAdminUsers() {

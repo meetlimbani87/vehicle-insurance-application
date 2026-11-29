@@ -6,11 +6,6 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-/**
- * Matches the four charts on AnalyticsPage.tsx field for field.
- * One combined response since the page loads everything at once.
- * with charts that genuinely need to load independently.
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

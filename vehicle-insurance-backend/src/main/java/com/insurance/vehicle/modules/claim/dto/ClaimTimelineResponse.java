@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-// One entry in GET /api/claims/{id}/timeline's response list
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -18,21 +18,17 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/policies")
 public class PolicyController {
-
     private final PolicyService policyService;
 
-    // Constructor injection: Spring hands us the PolicyService bean
     public PolicyController(PolicyService policyService) {
         this.policyService = policyService;
     }
 
-    // GET /api/policies - every policy belonging to the logged-in user, newest first
     @GetMapping
     public ResponseEntity<List<PolicyResponse>> getMyPolicies(@AuthenticationPrincipal CustomUserDetails currentUser) {
         return ResponseEntity.ok(policyService.getPoliciesForUser(currentUser.getUser().getId()));
     }
 
-    // GET /api/policies/{id} - a single policy, but only if it belongs to the logged-in user
     @GetMapping("/{id}")
     public ResponseEntity<PolicyResponse> getPolicy(
             @PathVariable UUID id,
@@ -41,7 +37,6 @@ public class PolicyController {
         return ResponseEntity.ok(policyService.getPolicyById(id, currentUser.getUser().getId()));
     }
 
-    // POST /api/policies - creates a new policy (and vehicle, if needed) for the logged-in user
     @PostMapping
     public ResponseEntity<PolicyResponse> createPolicy(
             @Valid @RequestBody PolicyCreateRequest request,
@@ -54,7 +49,6 @@ public class PolicyController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    // POST /api/policies/{id}/documents - real multipart upload of supporting documents
     @PostMapping(value = "/{id}/documents", consumes = "multipart/form-data")
     public ResponseEntity<PolicyResponse> uploadDocuments(
             @PathVariable UUID id,

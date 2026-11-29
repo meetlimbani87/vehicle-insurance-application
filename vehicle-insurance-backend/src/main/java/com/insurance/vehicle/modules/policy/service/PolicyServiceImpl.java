@@ -27,10 +27,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-// Policy logic on top of PolicyRepository / VehicleRepository.
 @Service
 public class PolicyServiceImpl implements PolicyService {
-
     private final PolicyRepository policyRepository;
     private final VehicleRepository vehicleRepository;
     private final PolicyMapper policyMapper;
@@ -60,11 +58,6 @@ public class PolicyServiceImpl implements PolicyService {
         this.notificationService = notificationService;
     }
 
-    // Fetches every policy owned by this user and converts each to the DTO shape the frontend expects.
-    // @Transactional is required here (not just on writes): Policy.documents is a lazy
-    // @ElementCollection, and with open-in-view=false the Hibernate session closes as
-    // soon as the repository call returns - without this, accessing .getDocuments()
-    // inside the mapper throws LazyInitializationException (uncaught -> 500).
     @Override
     @Transactional(readOnly = true)
     public List<PolicyResponse> getPoliciesForUser(UUID userId) {
@@ -73,7 +66,6 @@ public class PolicyServiceImpl implements PolicyService {
                 .toList();
     }
 
-    // Looks up one policy by id, but only if it actually belongs to the requesting user
     @Override
     @Transactional(readOnly = true)
     public PolicyResponse getPolicyById(UUID id, UUID userId) {
@@ -82,9 +74,6 @@ public class PolicyServiceImpl implements PolicyService {
         return policyMapper.toResponse(policy);
     }
 
-    // Creates a new policy for the owner: resolves/creates the vehicle, validates
-    // the date range, calculates the premium, persists the policy, then records
-    // an audit entry. All-or-nothing thanks to @Transactional.
     @Override
     @Transactional
     public PolicyResponse createPolicy(User owner, PolicyCreateRequest request, String ipAddress) {
@@ -132,7 +121,6 @@ public class PolicyServiceImpl implements PolicyService {
         return policyMapper.toResponse(saved);
     }
 
-    // Uploads one or more supporting documents against an owned policy (owner or admin only)
     @Override
     @Transactional
     public PolicyResponse uploadDocuments(UUID id, User currentUser, List<MultipartFile> files) {
@@ -156,8 +144,6 @@ public class PolicyServiceImpl implements PolicyService {
         return policyMapper.toResponse(saved);
     }
 
-    // Reuses the vehicle row if this registration number was already seen before
-    // (e.g. renewing an existing vehicle's policy), otherwise registers a new one
     private Vehicle findOrCreateVehicle(PolicyCreateRequest request) {
         return vehicleRepository.findByRegistrationNoIgnoreCase(request.getRegistrationNo())
                 .orElseGet(() -> vehicleRepository.save(
@@ -171,8 +157,6 @@ public class PolicyServiceImpl implements PolicyService {
                 ));
     }
 
-    // Bean validation already checks the fields are non-blank; this catches
-    // strings that aren't actually valid dates (e.g. malformed input)
     private LocalDate parseDate(String value, String fieldLabel) {
         try {
             return LocalDate.parse(value);

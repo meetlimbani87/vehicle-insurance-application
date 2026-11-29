@@ -14,10 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Insurance policy. Owned by one User and covers one Vehicle.
- * Maps to the `policies` table (V4__create_policies_table.sql).
- */
 @Entity
 @Table(name = "policies")
 @Data
@@ -25,18 +21,15 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Policy {
-
     @Id
     @GeneratedValue
     @Column(columnDefinition = "uuid", updatable = false, nullable = false)
     private UUID id;
 
-    // The customer who owns this policy - always the logged-in user who created it
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // The vehicle this policy covers - may be shared with an earlier/renewed policy
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "vehicle_id", nullable = false)
     private Vehicle vehicle;
@@ -47,8 +40,6 @@ public class Policy {
     @Column(name = "insurance_company", nullable = false, length = 150)
     private String insuranceCompany;
 
-    // "comprehensive" | "third-party" | "own-damage" - plain validated String,
-    // same reasoning as Vehicle.vehicleType
     @Column(name = "coverage_type", nullable = false, length = 20)
     private String coverageType;
 
@@ -68,7 +59,6 @@ public class Policy {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
-    // URLs of supporting documents uploaded during creation (RC, PUC, previous policy)
     @ElementCollection
     @CollectionTable(name = "policy_documents", joinColumns = @JoinColumn(name = "policy_id"))
     @Column(name = "document_url", length = 500)

@@ -9,8 +9,8 @@ export interface AiLearningEvent {
   aiEstimatedCost: number;
   humanDecision: "Approved" | "Rejected";
   humanApprovedCost: number;
-  confidenceDelta: number; // Penalty or boost applied
-  costVariancePercent: number; // Percentage shift in estimate
+  confidenceDelta: number;
+  costVariancePercent: number;
   timestamp: string;
   reason?: string;
 }
@@ -23,10 +23,8 @@ export function useAiLearning() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) return JSON.parse(saved);
     } catch {
-      // Fallback
     }
 
-    // Default initial historical learning events (Simulated machine learning history)
     return [
       {
         id: "learn-101",
@@ -61,29 +59,22 @@ export function useAiLearning() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(learningLogs));
     } catch {
-      // Quota handler
     }
   }, [learningLogs]);
 
-  // Calculate dynamic model calibration parameters
   const highConfidenceRejections = learningLogs.filter(
     (log) => log.aiConfidence >= 75 && log.humanDecision === "Rejected"
   );
 
-  // Confidence penalty: Each high-confidence rejection adds a -7% calibration penalty (capped at -25%)
   const confidencePenalty = Math.min(25, highConfidenceRejections.length * 7);
 
-  // Cost multiplier: Mean ratio of (humanApproved / aiEstimated) for approved items
   const approvedVariances = learningLogs.filter((log) => log.humanDecision === "Approved" && log.aiEstimatedCost > 0);
   const costRatioSum = approvedVariances.reduce(
     (acc, log) => acc + log.humanApprovedCost / log.aiEstimatedCost,
     0
   );
-  const meanCostMultiplier = approvedVariances.length > 0 ? costRatioSum / approvedVariances.length : 0.88; // default 88% factor
+  const meanCostMultiplier = approvedVariances.length > 0 ? costRatioSum / approvedVariances.length : 0.88;
 
-  /**
-   * Record human decision to calibrate AI engine
-   */
   const recordAssessorFeedback = ({
     claimId,
     claimNumber,
@@ -102,14 +93,13 @@ export function useAiLearning() {
     reason?: string;
   }) => {
     const finalApprovedCost = humanDecision === "Approved" ? (humanApprovedCost ?? aiEstimatedCost) : 0;
-    
-    // Calculate deltas
+
     let confidenceDelta = 0;
     if (aiConfidence >= 75 && humanDecision === "Rejected") {
-      confidenceDelta = -14; // High confidence rejection penalty
+      confidenceDelta = -14;
     }
 
-    const costVariancePercent = aiEstimatedCost > 0 
+    const costVariancePercent = aiEstimatedCost > 0
       ? Math.round(((finalApprovedCost - aiEstimatedCost) / aiEstimatedCost) * 100)
       : 0;
 
@@ -129,7 +119,6 @@ export function useAiLearning() {
 
     setLearningLogs((prev) => [newEvent, ...prev]);
 
-    // User Feedback Notification
     if (aiConfidence >= 75 && humanDecision === "Rejected") {
       toast.success(
         `🧠 AI Engine Calibrated: Learned from rejection of high-confidence (${aiConfidence}%) claim #${claimNumber}. Future risk weights adjusted!`,
@@ -145,16 +134,12 @@ export function useAiLearning() {
     }
   };
 
-  /**
-   * Compute calibrated score & cost estimate for any claim
-   */
   const getCalibratedAssessment = (rawConfidence: number = 88, rawCost: number = 45000, claimId?: string) => {
-    // Check if this specific claim has an existing feedback override
     const existingLog = learningLogs.find((l) => l.claimId === claimId || l.claimNumber === claimId);
 
     let confidenceOffset = -confidencePenalty;
     if (existingLog && existingLog.humanDecision === "Rejected") {
-      confidenceOffset -= 15; // Additional specific penalty for this claim
+      confidenceOffset -= 15;
     }
 
     const calibratedConfidence = Math.max(35, Math.min(99, rawConfidence + confidenceOffset));

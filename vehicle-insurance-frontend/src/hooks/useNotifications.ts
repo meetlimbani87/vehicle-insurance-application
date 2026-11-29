@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/constants/queryKeys";
-import type { Notification } from "@/mock/mockNotifications";
+import type { Notification } from "@/types/notification";
 import { apiFetch } from "@/lib/api";
 
 export function useNotifications() {

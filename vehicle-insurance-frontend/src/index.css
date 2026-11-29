@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 @theme {
-  /* Brand — deep ink navy anchors trust, teal signals "covered", amber flags attention */
   --color-brand-primary: #12233F;
   --color-brand-primary-light: #1B3A63;
   --color-brand-secondary: #2E6DA4;
@@ -56,7 +55,6 @@ body {
   font-feature-settings: "cv11", "ss01";
 }
 
-/* Completely remove right scrollbar visually */
 ::-webkit-scrollbar {
   display: none;
   width: 0px;
@@ -74,7 +72,6 @@ h1, h2, h3, h4, h5, h6,
   color: white;
 }
 
-/* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
 }
@@ -95,18 +92,12 @@ h1, h2, h3, h4, h5, h6,
   }
 }
 
-/* ==========================================================================
-   TARGETED ICON MICRO-ZOOM SYSTEM (ONLY DIRECT HOVER & EXPLICIT INTERACTION)
-   ========================================================================== */
-
-/* Universal Lucide Icon Micro-Transitions */
 svg.lucide, .lucide, .lucide-animate-ui {
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease, opacity 0.2s ease;
   transform-origin: center;
   will-change: transform;
 }
 
-/* Micro-Zoom triggered ONLY on direct icon hover or explicit interactive controls */
 svg.lucide:hover,
 button:hover svg.lucide,
 a:hover svg.lucide,
@@ -115,7 +106,6 @@ a:hover svg.lucide,
   transform: scale(1.1);
 }
 
-/* Slow ambient float for decorative background blobs */
 @keyframes float-slow {
   0%, 100% { transform: translate(0, 0) rotate(0deg); }
   50% { transform: translate(8px, -14px) rotate(4deg); }
@@ -132,7 +122,6 @@ a:hover svg.lucide,
   animation: float-slower 13s ease-in-out infinite;
 }
 
-/* Shimmer sweep for skeleton loaders */
 @keyframes shimmer-sweep {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
@@ -150,7 +139,6 @@ a:hover svg.lucide,
   animation: shimmer-sweep 1.6s ease-in-out infinite;
 }
 
-/* Validation shake */
 @keyframes shake-x {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-6px); }

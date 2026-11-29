@@ -16,7 +16,6 @@ const POINTS = [
 export default function AuthVisualPanel({ heading, subtext }: AuthVisualPanelProps) {
   return (
     <div className="relative hidden lg:flex flex-col justify-between h-full w-full overflow-hidden bg-brand-primary px-12 py-12 xl:px-16">
-      {/* Layered mesh gradient — replaces flat navy with depth */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
@@ -24,7 +23,6 @@ export default function AuthVisualPanel({ heading, subtext }: AuthVisualPanelPro
             "radial-gradient(65% 55% at 15% 10%, rgba(46,109,164,0.35), transparent 60%), radial-gradient(55% 50% at 90% 85%, rgba(14,156,136,0.22), transparent 65%)",
         }}
       />
-      {/* Coverage-ring motif, tinted (not white) and masked so it never crosses the copy */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{ maskImage: "radial-gradient(60% 60% at 30% 40%, transparent 40%, black 78%)" }}

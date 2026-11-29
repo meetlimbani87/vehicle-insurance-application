@@ -8,11 +8,6 @@ import java.time.LocalDate;
 
 @Component
 public class PaymentMapper {
-
-    // Flattens a PaymentSchedule (plus its linked Policy) into the DTO shape
-    // the frontend expects. "Overdue" is computed here rather than stored -
-    // a Pending installment becomes Overdue purely by virtue of today's date
-    // having passed its due date, with no background job required to flip it.
     public PaymentResponse toResponse(PaymentSchedule schedule) {
         return new PaymentResponse(
                 schedule.getId().toString(),

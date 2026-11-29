@@ -2,14 +2,15 @@ package com.insurance.vehicle.modules.ai.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.insurance.vehicle.common.exception.AiProviderException;
+import com.insurance.vehicle.common.storage.FileEncryptionService;
+import com.insurance.vehicle.modules.ai.assessment.ClaimAssessment;
 import com.insurance.vehicle.modules.ai.dto.VisualDamagePointDto;
 import com.insurance.vehicle.modules.claim.entity.Claim;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.*;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -19,157 +20,117 @@ import java.util.*;
 
 @Service
 public class OpenAiDamageVisionClient {
-
     private static final Logger log = LoggerFactory.getLogger(OpenAiDamageVisionClient.class);
 
     private static final String VISION_SYSTEM_PROMPT = """
-        You are a computer vision AI vehicle damage inspector.
+        You are a vehicle damage inspector looking at accident photographs submitted with an insurance claim.
 
-        Examine the provided vehicle damage photo(s) and compare them with the claim accident description.
+        Look only at what is visible in the photographs. Compare them with the claim description.
 
-        Detect visible vehicle damage areas, severity (Low, Medium, High, Critical), visual confidence %, and evaluate consistency between the photos and the claim description.
+        Rules:
+        - Do NOT say or imply that a photograph proves the accident happened or who was at fault.
+        - If the image does not show a motor vehicle, set containsVehicle to false and return no damage items.
+        - If the image is too dark, blurred or cropped to inspect, set imageClear to false.
+        - Report a registration number ONLY if it is clearly readable. Never guess one.
+        - Report make and model only if you can identify them visually; otherwise return null.
+        - Only list damage you can actually see. Give an honest confidence (0-100) for each item.
 
-        Return ONLY a JSON object matching this schema:
+        Return ONLY a JSON object with this exact shape:
         {
-          "photoConsistencyScore": integer 0 to 100,
-          "visualDamagePoints": [
+          "containsVehicle": true or false,
+          "imageClear": true or false,
+          "detectedMake": "string or null",
+          "detectedModel": "string or null",
+          "detectedRegistration": "string or null",
+          "photoConsistencyScore": integer 0 to 100 (how well the visible damage fits the description),
+          "note": "short plain-language remark about the photos",
+          "damageItems": [
             {
-              "area": "string e.g. Front Bumper / Left Headlight",
-              "severity": "Low / Medium / High / Critical",
-              "visualConfidence": integer 0 to 100,
-              "description": "string visual detail",
-              "detectedFromPhoto": "string photo identifier"
+              "component": "e.g. Front bumper, Right front fender, Right headlight",
+              "location": "front | rear | left | right | front-left | front-right | rear-left | rear-right | roof | underbody | unknown",
+              "damageType": "crack | dent | scratch | broken | detached | deformation | paint damage | other",
+              "severity": "Low | Medium | High | Critical",
+              "confidence": integer 0 to 100,
+              "description": "what is visible"
             }
           ]
         }
         """;
 
-    @Value("${openai.api-key:${OPENAI_API_KEY:${openai.api.key:}}}")
-    private String apiKey;
-
-    @Value("${OPENAI_MODEL:gpt-4o-mini}")
-    private String modelName;
-
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
 
     private final ObjectMapper objectMapper;
-    private final RestTemplate restTemplate;
+    private final OpenAiHttpClient openAi;
+    private final FileEncryptionService encryption;
 
-    public OpenAiDamageVisionClient(ObjectMapper objectMapper) {
+    public OpenAiDamageVisionClient(ObjectMapper objectMapper, OpenAiHttpClient openAi, FileEncryptionService encryption) {
         this.objectMapper = objectMapper;
-        this.restTemplate = new RestTemplate();
+        this.openAi = openAi;
+        this.encryption = encryption;
     }
 
     public VisionAnalysisResponse analyzeDamagePhotos(Claim claim) {
         List<String> photos = claim.getPhotos();
         if (photos == null || photos.isEmpty()) {
-            return VisionAnalysisResponse.builder()
-                    .photoConsistencyScore(80)
-                    .visualDamagePoints(buildFallbackVisualPoints(claim))
-                    .build();
+            return emptyResult();
         }
 
-        if (apiKey != null && !apiKey.isBlank()) {
-            try {
-                return callOpenAiVisionApi(claim, photos);
-            } catch (Exception e) {
-                log.warn("OpenAI Vision API call failed: {}. Falling back to vision inspection parser.", e.getMessage());
-                return VisionAnalysisResponse.builder()
-                        .photoConsistencyScore(90)
-                        .visualDamagePoints(buildFallbackVisualPoints(claim))
-                        .build();
-            }
-        }
-
-        return VisionAnalysisResponse.builder()
-                .photoConsistencyScore(95)
-                .visualDamagePoints(buildFallbackVisualPoints(claim))
-                .build();
-    }
-
-    private VisionAnalysisResponse callOpenAiVisionApi(Claim claim, List<String> photos) throws Exception {
-        String url = "https://api.openai.com/v1/chat/completions";
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(apiKey.trim());
-
-        List<Map<String, Object>> userContentList = new ArrayList<>();
-        userContentList.add(Map.of(
+        List<Map<String, Object>> userContent = new ArrayList<>();
+        userContent.add(Map.of(
                 "type", "text",
-                "text", "Claim Description: " + claim.getDescription() + "\nVehicle: " + claim.getVehicleMake() + " " + claim.getVehicleModel()
-        ));
+                "text", "Claim Description: " + claim.getDescription()
+                        + "\nVehicle: " + claim.getVehicleMake() + " " + claim.getVehicleModel()));
 
-        // Read up to 3 photos as base64 images
         int count = 0;
         for (String photoUrl : photos) {
             if (count >= 3) break;
             String base64Image = encodeFileToBase64(photoUrl);
             if (base64Image != null) {
-                userContentList.add(Map.of(
-                        "type", "image_url",
-                        "image_url", Map.of("url", base64Image)
-                ));
+                userContent.add(Map.of("type", "image_url", "image_url", Map.of("url", base64Image)));
                 count++;
             }
         }
-
         if (count == 0) {
-            return VisionAnalysisResponse.builder()
-                    .photoConsistencyScore(85)
-                    .visualDamagePoints(buildFallbackVisualPoints(claim))
-                    .build();
+            log.warn("Claim {} has photos but none could be read from disk; skipping vision analysis.", claim.getClaimNumber());
+            return emptyResult();
         }
 
-        Map<String, Object> messageSystem = Map.of("role", "system", "content", VISION_SYSTEM_PROMPT);
-        Map<String, Object> messageUser = Map.of("role", "user", "content", userContentList);
+        List<Map<String, Object>> messages = List.of(
+                Map.of("role", "system", "content", VISION_SYSTEM_PROMPT),
+                Map.of("role", "user", "content", userContent));
 
-        Map<String, Object> requestBody = new HashMap<>();
-        requestBody.put("model", modelName);
-        requestBody.put("messages", List.of(messageSystem, messageUser));
-        requestBody.put("temperature", 0.0);
-        requestBody.put("response_format", Map.of("type", "json_object"));
-
-        String jsonPayload = objectMapper.writeValueAsString(requestBody);
-        HttpEntity<String> entity = new HttpEntity<>(jsonPayload, headers);
-
-        ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
-        if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
-            throw new RuntimeException("OpenAI Vision API returned status " + response.getStatusCode());
-        }
-
-        JsonNode rootNode = objectMapper.readTree(response.getBody());
-        JsonNode contentNode = rootNode.path("choices").get(0).path("message").path("content");
-        if (contentNode.isMissingNode() || contentNode.asText().isBlank()) {
-            throw new RuntimeException("OpenAI Vision API returned empty response");
-        }
-
-        String rawJson = contentNode.asText();
-        JsonNode jsonRes = objectMapper.readTree(rawJson);
-
-        int score = jsonRes.path("photoConsistencyScore").asInt(90);
-        List<VisualDamagePointDto> points = new ArrayList<>();
-        JsonNode pointsNode = jsonRes.path("visualDamagePoints");
-
-        if (pointsNode.isArray()) {
-            for (JsonNode p : pointsNode) {
+        String rawJson = openAi.chatJson("damage-vision", messages);
+        try {
+            JsonNode json = objectMapper.readTree(rawJson);
+            Integer score = json.hasNonNull("photoConsistencyScore") ? json.path("photoConsistencyScore").asInt() : null;
+            List<ClaimAssessment.DamageItem> items = new ArrayList<>();
+            List<VisualDamagePointDto> points = new ArrayList<>();
+            for (JsonNode p : json.path("damageItems")) {
+                Integer conf = p.hasNonNull("confidence") ? p.path("confidence").asInt() : null;
+                items.add(ClaimAssessment.DamageItem.builder()
+                        .component(p.path("component").asText(null)).location(p.path("location").asText(null))
+                        .damageType(p.path("damageType").asText(null)).severity(p.path("severity").asText(null))
+                        .confidence(conf).description(p.path("description").asText(null)).build());
                 points.add(VisualDamagePointDto.builder()
-                        .area(p.path("area").asText("Body Panel"))
-                        .severity(p.path("severity").asText("Medium"))
-                        .visualConfidence(p.path("visualConfidence").asInt(88))
-                        .description(p.path("description").asText("Visual damage detected"))
-                        .detectedFromPhoto(p.path("detectedFromPhoto").asText("Damage Photo #1"))
-                        .build());
+                        .area(p.path("component").asText(null)).severity(p.path("severity").asText(null))
+                        .visualConfidence(conf).description(p.path("description").asText(null)).detectedFromPhoto("Uploaded photos").build());
             }
+            return VisionAnalysisResponse.builder()
+                    .photoConsistencyScore(score).visualDamagePoints(points).damageItems(items)
+                    .photosAnalysed(count)
+                    .containsVehicle(json.hasNonNull("containsVehicle") ? json.path("containsVehicle").asBoolean() : null)
+                    .imageClear(json.hasNonNull("imageClear") ? json.path("imageClear").asBoolean() : null)
+                    .detectedMake(json.path("detectedMake").asText(null)).detectedModel(json.path("detectedModel").asText(null))
+                    .detectedRegistration(json.path("detectedRegistration").asText(null))
+                    .note(json.path("note").asText(null)).build();
+        } catch (Exception e) {
+            throw new AiProviderException("AI returned a photo analysis that could not be read: " + e.getMessage(), e);
         }
+    }
 
-        if (points.isEmpty()) points = buildFallbackVisualPoints(claim);
-
-        return VisionAnalysisResponse.builder()
-                .photoConsistencyScore(score)
-                .visualDamagePoints(points)
-                .build();
+    private VisionAnalysisResponse emptyResult() {
+        return VisionAnalysisResponse.builder().photoConsistencyScore(null).visualDamagePoints(new ArrayList<>()).build();
     }
 
     private String encodeFileToBase64(String photoUrl) {
@@ -183,7 +144,7 @@ public class OpenAiDamageVisionClient {
             Path filePath = Paths.get(uploadDir, filename);
             File file = filePath.toFile();
             if (file.exists() && file.isFile()) {
-                byte[] bytes = Files.readAllBytes(filePath);
+                byte[] bytes = encryption.readDecrypted(filePath);
                 String base64 = Base64.getEncoder().encodeToString(bytes);
                 String mimeType = filename.endsWith(".png") ? "image/png" : "image/jpeg";
                 return "data:" + mimeType + ";base64," + base64;
@@ -194,42 +155,6 @@ public class OpenAiDamageVisionClient {
         return null;
     }
 
-    private List<VisualDamagePointDto> buildFallbackVisualPoints(Claim claim) {
-        List<VisualDamagePointDto> list = new ArrayList<>();
-        String desc = claim.getDescription() != null ? claim.getDescription().toLowerCase() : "";
-
-        if (desc.contains("bumper") || desc.contains("front")) {
-            list.add(VisualDamagePointDto.builder()
-                    .area("Front Bumper & Assembly")
-                    .severity("Medium")
-                    .visualConfidence(94)
-                    .description("AI Vision scan detected surface impact cracks and bumper alignment displacement")
-                    .detectedFromPhoto("Damage Photo #1")
-                    .build());
-        }
-
-        if (desc.contains("glass") || desc.contains("windshield")) {
-            list.add(VisualDamagePointDto.builder()
-                    .area("Laminated Windshield Glass")
-                    .severity("High")
-                    .visualConfidence(96)
-                    .description("AI Vision scan detected spider-web fracture pattern across driver side glass")
-                    .detectedFromPhoto("Damage Photo #2")
-                    .build());
-        }
-
-        if (list.isEmpty()) {
-            list.add(VisualDamagePointDto.builder()
-                    .area("Front End Outer Panel")
-                    .severity("Medium")
-                    .visualConfidence(90)
-                    .description("AI Vision scan detected paint abrasion and minor panel deformation")
-                    .detectedFromPhoto("Damage Photo #1")
-                    .build());
-        }
-        return list;
-    }
-
     @lombok.Data
     @lombok.Builder
     @lombok.NoArgsConstructor
@@ -237,5 +162,13 @@ public class OpenAiDamageVisionClient {
     public static class VisionAnalysisResponse {
         private Integer photoConsistencyScore;
         private List<VisualDamagePointDto> visualDamagePoints;
+        private int photosAnalysed;
+        private Boolean containsVehicle;
+        private Boolean imageClear;
+        private String detectedMake;
+        private String detectedModel;
+        private String detectedRegistration;
+        private String note;
+        private List<ClaimAssessment.DamageItem> damageItems;
     }
 }

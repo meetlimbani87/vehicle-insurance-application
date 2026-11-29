@@ -14,10 +14,13 @@ import { useAdminDashboard } from "@/hooks/useAdminDashboard";
 import { useClaims } from "@/hooks/useClaims";
 import { usePolicies } from "@/hooks/usePolicies";
 import { useAiKeyConfig, useUpdateAiKey, useClearAiKey } from "@/hooks/useAiKeyConfig";
+import { useAiUsage, formatTokens } from "@/hooks/useAiUsage";
+import { useAdminAiMode, useSetAiMode } from "@/hooks/useAiMode";
 import { ROUTES } from "@/constants/routes";
 import { useCurrentUser } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import EmptyState from "@/components/ui/empty-state";
+import { Select } from "@/components/ui/select";
 
 const pageVariants = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0, transition: { duration: 0.25 } } };
 
@@ -30,24 +33,44 @@ const VEHICLE_TYPE_COLORS: Record<string, string> = {
 
 export default function AdminDashboardPage() {
   const user = useCurrentUser();
-  const [tokensRemaining, setTokensRemaining] = useState(842500);
 
-  // AI Key Config States
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
   const [inputKey, setInputKey] = useState("");
+  const [providerId, setProviderId] = useState("gemini");
+  const [modelChoice, setModelChoice] = useState("");
+  const [customModel, setCustomModel] = useState("");
 
   const { data: aiKeyStatus } = useAiKeyConfig();
   const updateAiKey = useUpdateAiKey();
   const clearAiKey = useClearAiKey();
+  const { data: aiUsage } = useAiUsage();
+  const { data: aiModeStatus } = useAdminAiMode();
+  const setAiMode = useSetAiMode();
+  const [confirmLocal, setConfirmLocal] = useState(false);
 
   const { data: summary, isLoading: dashLoading } = useAdminDashboard();
   const { data: claims, isLoading: claimsLoading } = useClaims();
   const { data: policies, isLoading: policiesLoading } = usePolicies();
 
-  const handleTopUp = () => {
-    setTokensRemaining(1000000);
-    toast.success("AI Token Quota successfully refilled to 1,000,000 Tokens (100%)!");
+  const providerPresets = aiKeyStatus?.providers ?? [];
+  const selectedPreset = providerPresets.find((p) => p.id === providerId);
+  const effectiveModel = modelChoice === "__custom__" ? customModel.trim() : modelChoice || selectedPreset?.defaultModel || "";
+
+  const handleProviderChange = (id: string) => {
+    setProviderId(id);
+    setModelChoice("");
+    setCustomModel("");
+  };
+
+  const resetKeyForm = () => {
+    setInputKey("");
+    setShowSecret(false);
+  };
+
+  const handleKeyModalChange = (open: boolean) => {
+    setShowKeyModal(open);
+    if (!open) resetKeyForm();
   };
 
   const handleSaveApiKey = (e: React.FormEvent) => {
@@ -56,13 +79,15 @@ export default function AdminDashboardPage() {
       toast.error("Please enter a valid API key");
       return;
     }
+    if (!effectiveModel) {
+      toast.error("Please choose or enter a model");
+      return;
+    }
     updateAiKey.mutate(
-      { apiKey: inputKey.trim() },
+      { apiKey: inputKey.trim(), provider: providerId, model: effectiveModel },
       {
-        onSuccess: () => {
-          setShowKeyModal(false);
-          setInputKey("");
-        },
+        onSuccess: () => setShowKeyModal(false),
+        onSettled: resetKeyForm,
       }
     );
   };
@@ -105,7 +130,6 @@ export default function AdminDashboardPage() {
 
   return (
     <motion.div variants={pageVariants} initial="initial" animate="animate" className="space-y-6">
-      {/* Welcome Banner Header */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-primary via-brand-primary to-brand-secondary/80 px-5 sm:px-7 py-6 sm:py-7 text-white">
         <div
           className="pointer-events-none absolute inset-0"
@@ -149,7 +173,6 @@ export default function AdminDashboardPage() {
         </div>
       ) : (
       <>
-        {/* KPIs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {kpis.map((kpi, i) => (
             <motion.div key={kpi.title} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
@@ -173,13 +196,10 @@ export default function AdminDashboardPage() {
           ))}
         </div>
 
-        {/* Main 2-Column Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Left 2 Columns */}
+
           <div className="lg:col-span-2 space-y-6">
-            
-            {/* Monthly Claims Bar Chart */}
+
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div>
@@ -206,7 +226,6 @@ export default function AdminDashboardPage() {
               </CardContent>
             </Card>
 
-            {/* Claims Pending Review Queue */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
@@ -260,7 +279,6 @@ export default function AdminDashboardPage() {
               </CardContent>
             </Card>
 
-            {/* System Audit & Activity Log */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <div>
@@ -292,10 +310,8 @@ export default function AdminDashboardPage() {
             </Card>
           </div>
 
-          {/* Right Column */}
           <div className="space-y-6">
-            
-            {/* Vehicle Distribution Donut Chart */}
+
             <Card>
               <CardHeader>
                 <CardTitle className="text-base font-bold">Vehicle Fleet Distribution</CardTitle>
@@ -345,7 +361,49 @@ export default function AdminDashboardPage() {
               </CardContent>
             </Card>
 
-            {/* AI Tokens & Quota Balance Card */}
+            <Card className="border-amber-500/30 bg-gradient-to-br from-card via-card to-amber-500/5">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-bold flex items-center gap-2">
+                  <Activity className="h-5 w-5 text-amber-600" /> Analysis Mode
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-2 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={aiModeStatus?.mode !== "local" ? "default" : "outline"}
+                    disabled={setAiMode.isPending}
+                    onClick={() => setAiMode.mutate("api")}
+                    className="text-xs h-9"
+                  >
+                    Use API (AI)
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={aiModeStatus?.mode === "local" ? "default" : "outline"}
+                    disabled={setAiMode.isPending}
+                    onClick={() => setConfirmLocal(true)}
+                    className="text-xs h-9"
+                  >
+                    Use Local
+                  </Button>
+                </div>
+                <p className="text-muted-foreground">
+                  {aiModeStatus?.mode === "local"
+                    ? "Local mode is ON: everything is checked with fixed rules on this server and no AI key is used. About 80% accurate."
+                    : "API mode is ON: documents and claims are checked by the AI. If the AI fails twice, users can choose local analysis for that task."}
+                </p>
+                {aiModeStatus && !aiModeStatus.ocrAvailable && (
+                  <p className="text-amber-700 dark:text-amber-400">
+                    Local OCR (Tesseract) is not installed on the server. Local mode can read text PDFs, but not photos or scanned PDFs, until you install it
+                    (Windows: <code>winget install UB-Mannheim.TesseractOCR</code>).
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
             <Card className="border-purple-500/30 bg-gradient-to-br from-card via-card to-purple-500/5 shadow-xs">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div className="flex items-center gap-2">
@@ -354,53 +412,78 @@ export default function AdminDashboardPage() {
                   </div>
                   <div>
                     <CardTitle className="text-base font-bold">AI Tokens Remaining</CardTitle>
-                    <p className="text-[11px] text-muted-foreground">OpenAI GPT-4o Vision Quota</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {aiUsage ? `${aiUsage.provider} ${aiUsage.model}` : "Loading usage..."}
+                    </p>
                   </div>
                 </div>
                 <Badge variant="outline" className="text-[10px] text-purple-600 border-purple-500/30 font-bold bg-purple-500/10">
-                  {((tokensRemaining / 1000000) * 100).toFixed(1)}% Available
+                  {aiUsage ? `${(100 - aiUsage.percentUsed).toFixed(1)}% Available` : "--"}
                 </Badge>
               </CardHeader>
               <CardContent className="space-y-3.5 pt-2 text-xs">
-                <div>
-                  <div className="flex items-baseline justify-between mb-1.5">
-                    <span className="text-2xl font-extrabold text-foreground tracking-tight">{tokensRemaining.toLocaleString()}</span>
-                    <span className="text-xs text-muted-foreground font-medium">/ 1,000,000 Monthly Quota</span>
-                  </div>
-                  <div className="h-3 w-full rounded-full bg-muted overflow-hidden p-0.5 border">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-purple-600 to-brand-accent transition-all duration-700"
-                      style={{ width: `${(tokensRemaining / 1000000) * 100}%` }}
-                    />
-                  </div>
-                </div>
+                {!aiUsage ? (
+                  <p className="text-muted-foreground">Fetching live AI usage...</p>
+                ) : (
+                  <>
+                    <div>
+                      <div className="flex items-baseline justify-between mb-1.5">
+                        <span className="text-2xl font-extrabold text-foreground tracking-tight">{aiUsage.tokensRemaining.toLocaleString()}</span>
+                        <span className="text-xs text-muted-foreground font-medium">/ {aiUsage.monthlyTokenBudget.toLocaleString()} Monthly Budget</span>
+                      </div>
+                      <div className="h-3 w-full rounded-full bg-muted overflow-hidden p-0.5 border">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-purple-600 to-brand-accent transition-all duration-700"
+                          style={{ width: `${Math.max(0, 100 - aiUsage.percentUsed)}%` }}
+                        />
+                      </div>
+                    </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="p-2.5 rounded-lg bg-background border border-border">
-                    <p className="text-muted-foreground font-medium">Used Tokens</p>
-                    <p className="font-bold text-foreground mt-0.5">{(1000000 - tokensRemaining).toLocaleString()} ({(100 - (tokensRemaining / 1000000) * 100).toFixed(1)}%)</p>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-background border border-border">
-                    <p className="text-muted-foreground font-medium">Est. Vision Scans</p>
-                    <p className="font-bold text-brand-accent mt-0.5">~{Math.floor(tokensRemaining / 12500)} Scans (~12.5k / scan)</p>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="p-2.5 rounded-lg bg-background border border-border">
+                        <p className="text-muted-foreground font-medium">Used This Month</p>
+                        <p className="font-bold text-foreground mt-0.5">{aiUsage.tokensUsedThisMonth.toLocaleString()} ({aiUsage.percentUsed.toFixed(1)}%)</p>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-background border border-border">
+                        <p className="text-muted-foreground font-medium">Est. Calls Left</p>
+                        <p className="font-bold text-brand-accent mt-0.5">
+                          {aiUsage.estimatedCallsLeft != null
+                            ? `~${aiUsage.estimatedCallsLeft.toLocaleString()} (~${formatTokens(aiUsage.avgTokensPerRequest)} / call)`
+                            : "No calls yet"}
+                        </p>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-background border border-border">
+                        <p className="text-muted-foreground font-medium">Requests</p>
+                        <p className="font-bold text-foreground mt-0.5">
+                          {aiUsage.requestsThisMonth.toLocaleString()}
+                          {aiUsage.failedRequestsThisMonth > 0 && (
+                            <span className="text-destructive font-semibold"> ({aiUsage.failedRequestsThisMonth} failed)</span>
+                          )}
+                        </p>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-background border border-border">
+                        <p className="text-muted-foreground font-medium">{aiUsage.provider} Live Limit</p>
+                        <p className="font-bold text-foreground mt-0.5">
+                          {aiUsage.rateLimit?.remainingTokens != null && aiUsage.rateLimit?.limitTokens != null
+                            ? `${aiUsage.rateLimit.remainingTokens.toLocaleString()} / ${aiUsage.rateLimit.limitTokens.toLocaleString()} TPM`
+                            : aiUsage.requestsThisMonth > 0
+                              ? "Not reported by provider"
+                              : "After first call"}
+                        </p>
+                      </div>
+                    </div>
 
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] text-muted-foreground">Quota renews: <strong className="text-foreground font-medium">1st of next month</strong></span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={handleTopUp}
-                    className="text-xs text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 h-7 px-2.5 font-semibold"
-                  >
-                    Top Up
-                  </Button>
-                </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] text-muted-foreground">
+                        Budget renews: <strong className="text-foreground font-medium">{new Date(aiUsage.quotaRenews).toLocaleDateString()}</strong>
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">Live, refreshes every 10s</span>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
 
-            {/* AI Engine Status Card */}
             <Card className="border-brand-primary/30 bg-gradient-to-br from-card via-card to-brand-primary/5">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div className="flex items-center gap-2">
@@ -408,21 +491,25 @@ export default function AdminDashboardPage() {
                   <CardTitle className="text-base font-bold">AI Damage Scanner</CardTitle>
                 </div>
                 <Badge variant={aiKeyStatus?.configured ? "success" : "secondary"} className="text-[10px]">
-                  {aiKeyStatus?.configured ? "Custom API Key" : "Free Built-In Engine"}
+                  {aiKeyStatus?.configured ? "API Key Active" : "Not Configured"}
                 </Badge>
               </CardHeader>
               <CardContent className="space-y-3 pt-2 text-xs">
                 <div className="flex items-center justify-between p-2.5 rounded-lg bg-background border border-border">
-                  <span className="text-muted-foreground">Model Accuracy</span>
-                  <span className="font-bold text-brand-accent">98.4% Match Rate</span>
+                  <span className="text-muted-foreground">Call Success Rate</span>
+                  <span className="font-bold text-brand-accent">
+                    {aiUsage?.successRate != null ? `${aiUsage.successRate}%` : "No calls yet"}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between p-2.5 rounded-lg bg-background border border-border">
                   <span className="text-muted-foreground">Average Latency</span>
-                  <span className="font-bold text-foreground">120ms / Request</span>
+                  <span className="font-bold text-foreground">
+                    {aiUsage?.avgLatencyMs != null ? `${aiUsage.avgLatencyMs.toLocaleString()}ms / Request` : "No calls yet"}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between p-2.5 rounded-lg bg-background border border-border">
-                  <span className="text-muted-foreground">Vision Engine</span>
-                  <span className="font-bold text-brand-primary">OpenAI GPT-4o Vision</span>
+                  <span className="text-muted-foreground">Active Model</span>
+                  <span className="font-bold text-brand-primary">{aiUsage ? `${aiUsage.provider} ${aiUsage.model}` : "--"}</span>
                 </div>
 
                 <div className="pt-1">
@@ -438,7 +525,6 @@ export default function AdminDashboardPage() {
               </CardContent>
             </Card>
 
-            {/* Quick Admin Action Shortcuts */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base font-bold">Admin Management Shortcuts</CardTitle>
@@ -467,23 +553,50 @@ export default function AdminDashboardPage() {
       </>
       )}
 
-      {/* Configure AI API Key Dialog */}
-      <Dialog open={showKeyModal} onOpenChange={setShowKeyModal}>
+      <Dialog open={confirmLocal} onOpenChange={setConfirmLocal}>
+        <DialogHeader>
+          <DialogTitle className="text-base font-bold">Switch the whole app to local analysis?</DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground">
+            Local analysis uses fixed rules instead of AI.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-2 text-xs rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-800 dark:text-amber-300 space-y-1">
+          <p className="font-semibold">It is only about 80% accurate. Results must be checked before anyone relies on them.</p>
+          <p>It can miss or misread fields, reads photos only with basic OCR, and does not analyse damage photos.</p>
+        </div>
+        <DialogFooter className="pt-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setConfirmLocal(false)} className="text-xs">
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="bg-brand-primary text-white text-xs px-4"
+            onClick={() => {
+              setAiMode.mutate("local");
+              setConfirmLocal(false);
+            }}
+          >
+            Switch to Local
+          </Button>
+        </DialogFooter>
+      </Dialog>
+
+      <Dialog open={showKeyModal} onOpenChange={handleKeyModalChange}>
         <DialogHeader>
           <DialogTitle className="text-base font-bold flex items-center gap-2">
             <Key className="h-5 w-5 text-brand-primary" /> Configure AI Engine Key
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Connect your OpenAI or Gemini API key. Keys are securely stored on backend and NEVER exposed in DevTools or browser inspection.
+            Choose the AI provider and model, then enter its API key. The key is sent once, checked with a tiny test call, and kept only in server memory. It is never shown again, stored, or logged.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSaveApiKey} className="space-y-3.5 py-2 text-xs">
-          {/* Key Status Pill */}
           {aiKeyStatus?.configured ? (
             <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-between">
               <span className="font-semibold flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Active Key ({aiKeyStatus.maskedKey})
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> {aiKeyStatus.provider} · {aiKeyStatus.model} · key {aiKeyStatus.maskedKey}
               </span>
               <Button
                 type="button"
@@ -498,17 +611,57 @@ export default function AdminDashboardPage() {
             </div>
           ) : (
             <div className="p-3 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400 text-xs font-medium">
-              ○ Free Built-in Smart AI Engine Active (No paid API key configured)
+              ○ No AI key configured. AI features are unavailable until you add one.
             </div>
           )}
 
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="font-semibold text-foreground mb-1 block">1. AI Provider</label>
+              <Select
+                value={providerId}
+                onChange={(e) => handleProviderChange(e.target.value)}
+                options={(providerPresets.length ? providerPresets : [
+                  { id: "gemini", label: "Gemini" },
+                  { id: "openai", label: "OpenAI" },
+                  { id: "claude", label: "Claude" },
+                ]).map((p) => ({ value: p.id, label: p.label }))}
+              />
+            </div>
+            <div>
+              <label className="font-semibold text-foreground mb-1 block">2. Model</label>
+              <Select
+                value={modelChoice || selectedPreset?.defaultModel || ""}
+                onChange={(e) => setModelChoice(e.target.value)}
+                options={[
+                  ...(selectedPreset?.models ?? []).map((m) => ({
+                    value: m,
+                    label: m === selectedPreset?.defaultModel ? `${m} (cheapest)` : m,
+                  })),
+                  { value: "__custom__", label: "Custom model..." },
+                ]}
+              />
+            </div>
+          </div>
+          {modelChoice === "__custom__" && (
+            <Input
+              placeholder="Enter model name"
+              className="text-xs font-mono"
+              value={customModel}
+              onChange={(e) => setCustomModel(e.target.value)}
+              autoComplete="off"
+            />
+          )}
+
           <div>
-            <label className="font-semibold text-foreground mb-1 block">New API Secret Key</label>
+            <label className="font-semibold text-foreground mb-1 block">3. API Secret Key</label>
             <div className="relative">
               <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type={showSecret ? "text" : "password"}
-                placeholder="sk-proj-..."
+                placeholder="Paste your API key"
+                autoComplete="off"
+                spellCheck={false}
                 className="pl-9 pr-10 text-xs font-mono"
                 value={inputKey}
                 onChange={(e) => setInputKey(e.target.value)}
@@ -522,7 +675,7 @@ export default function AdminDashboardPage() {
               </button>
             </div>
             <p className="text-[10px] text-muted-foreground mt-1">
-              Security Note: The key is masked (`sk-proj-••••••••4F2a`) and will never appear in network inspector.
+              Security note: after saving, the key is cleared from this form and the server never sends it back (only a fixed mask), so it cannot be read from DevTools or the API.
             </p>
           </div>
 
@@ -531,7 +684,7 @@ export default function AdminDashboardPage() {
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={updateAiKey.isPending} className="bg-brand-primary text-white text-xs px-4">
-              {updateAiKey.isPending ? "Securing Key..." : "Save API Key"}
+              {updateAiKey.isPending ? "Verifying..." : "Verify & Save"}
             </Button>
           </DialogFooter>
         </form>

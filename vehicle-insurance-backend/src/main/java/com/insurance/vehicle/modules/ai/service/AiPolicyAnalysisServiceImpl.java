@@ -26,7 +26,6 @@ import java.util.UUID;
 
 @Service
 public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
-
     private static final Logger log = LoggerFactory.getLogger(AiPolicyAnalysisServiceImpl.class);
 
     private final PolicyRepository policyRepository;
@@ -36,6 +35,8 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
     private final PolicyAiAnalysisMapper mapper;
     private final AuditLogService auditLogService;
     private final ObjectMapper objectMapper;
+    private final AiModeService aiModeService;
+    private final LocalPolicyExtractor localPolicyExtractor;
 
     public AiPolicyAnalysisServiceImpl(
             PolicyRepository policyRepository,
@@ -44,7 +45,9 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
             AiProviderClient aiProviderClient,
             PolicyAiAnalysisMapper mapper,
             AuditLogService auditLogService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            AiModeService aiModeService,
+            LocalPolicyExtractor localPolicyExtractor
     ) {
         this.policyRepository = policyRepository;
         this.analysisRepository = analysisRepository;
@@ -53,17 +56,20 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
         this.mapper = mapper;
         this.auditLogService = auditLogService;
         this.objectMapper = objectMapper;
+        this.aiModeService = aiModeService;
+        this.localPolicyExtractor = localPolicyExtractor;
     }
 
     @Override
     @Transactional
-    public PolicyAiAnalysisResponse analyzePolicyDocument(UUID policyId, User currentUser, String documentUrlRequest) {
+    public PolicyAiAnalysisResponse analyzePolicyDocument(UUID policyId, User currentUser, String documentUrlRequest, String mode) {
+        boolean local = aiModeService.useLocal(mode);
+        String providerName = local ? "local-rule-based" : aiProviderClient.getProviderName();
         Policy policy = policyRepository.findById(policyId)
                 .orElseThrow(() -> new ResourceNotFoundException("Policy not found"));
 
         verifyOwnershipOrAdmin(policy, currentUser);
 
-        // Resolve document URL
         String targetDocumentUrl = documentUrlRequest;
         if (targetDocumentUrl == null || targetDocumentUrl.isBlank()) {
             if (policy.getDocuments() != null && !policy.getDocuments().isEmpty()) {
@@ -74,13 +80,12 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
         }
 
         try {
-            // Extract text from uploaded file
-            String textContent = documentTextExtractor.extractText(targetDocumentUrl);
+            String textContent = documentTextExtractor.extractText(targetDocumentUrl, local);
 
-            // Call AI provider client
-            PolicyExtractionResult extraction = aiProviderClient.extractPolicyInformation(textContent);
+            PolicyExtractionResult extraction = local
+                    ? localPolicyExtractor.extract(textContent)
+                    : aiProviderClient.extractPolicyInformation(textContent);
 
-            // Compare extracted fields against DB entity to produce conflict warnings
             List<PolicyDataConflictDto> conflicts = detectConflicts(policy, extraction);
 
             String rawJson = objectMapper.writeValueAsString(extraction);
@@ -101,7 +106,7 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
                     .confidence(extraction.getConfidence())
                     .rawStructuredResult(rawJson)
                     .conflicts(conflictsJson)
-                    .modelProvider(aiProviderClient.getProviderName())
+                    .modelProvider(providerName)
                     .analyzedAt(OffsetDateTime.now())
                     .sourceDocumentUrl(targetDocumentUrl)
                     .build();
@@ -119,7 +124,7 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
             PolicyAiAnalysis failedAnalysis = PolicyAiAnalysis.builder()
                     .policy(policy)
                     .status("FAILED")
-                    .modelProvider(aiProviderClient.getProviderName())
+                    .modelProvider(providerName)
                     .analyzedAt(OffsetDateTime.now())
                     .sourceDocumentUrl(targetDocumentUrl)
                     .errorMessage("AI extraction failed: " + e.getMessage())
@@ -145,9 +150,10 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
     }
 
     @Override
-    public PolicyExtractionResult extractPreview(org.springframework.web.multipart.MultipartFile file) {
-        String text = documentTextExtractor.extractTextFromMultipartFile(file);
-        return aiProviderClient.extractPolicyInformation(text);
+    public PolicyExtractionResult extractPreview(org.springframework.web.multipart.MultipartFile file, String mode) {
+        boolean local = aiModeService.useLocal(mode);
+        String text = documentTextExtractor.extractTextFromMultipartFile(file, local);
+        return local ? localPolicyExtractor.extract(text) : aiProviderClient.extractPolicyInformation(text);
     }
 
     private void verifyOwnershipOrAdmin(Policy policy, User currentUser) {
@@ -163,7 +169,6 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
 
         if (extraction == null) return conflicts;
 
-        // Compare Start Date
         if (extraction.getCoverage() != null && extraction.getCoverage().getStartDate() != null) {
             String extractedStart = extraction.getCoverage().getStartDate();
             String dbStart = policy.getStartDate() != null ? policy.getStartDate().toString() : "";
@@ -172,7 +177,6 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
             }
         }
 
-        // Compare End Date
         if (extraction.getCoverage() != null && extraction.getCoverage().getEndDate() != null) {
             String extractedEnd = extraction.getCoverage().getEndDate();
             String dbEnd = policy.getEndDate() != null ? policy.getEndDate().toString() : "";
@@ -181,7 +185,6 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
             }
         }
 
-        // Compare Policy Number
         if (extraction.getPolicyNumber() != null && !extraction.getPolicyNumber().isBlank()) {
             String extractedNum = extraction.getPolicyNumber();
             String dbNum = policy.getPolicyNumber();
@@ -190,7 +193,6 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
             }
         }
 
-        // Compare Registration Number
         if (extraction.getVehicle() != null && extraction.getVehicle().getRegistrationNo() != null) {
             String extractedReg = extraction.getVehicle().getRegistrationNo();
             String dbReg = policy.getVehicle() != null ? policy.getVehicle().getRegistrationNo() : "";
@@ -199,7 +201,6 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
             }
         }
 
-        // Compare Vehicle Make
         if (extraction.getVehicle() != null && extraction.getVehicle().getMake() != null) {
             String extractedMake = extraction.getVehicle().getMake();
             String dbMake = policy.getVehicle() != null ? policy.getVehicle().getMake() : "";
@@ -208,7 +209,6 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
             }
         }
 
-        // Compare Vehicle Model
         if (extraction.getVehicle() != null && extraction.getVehicle().getModel() != null) {
             String extractedModel = extraction.getVehicle().getModel();
             String dbModel = policy.getVehicle() != null ? policy.getVehicle().getModel() : "";
@@ -217,7 +217,6 @@ public class AiPolicyAnalysisServiceImpl implements AiPolicyAnalysisService {
             }
         }
 
-        // Compare Premium
         if (extraction.getPayment() != null && extraction.getPayment().getTotalPremium() != null) {
             String extractedPrem = extraction.getPayment().getTotalPremium().replaceAll("[^0-9]", "");
             String dbPrem = String.valueOf(policy.getPremiumAmount());
