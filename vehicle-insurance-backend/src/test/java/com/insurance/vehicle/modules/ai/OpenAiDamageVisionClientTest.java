@@ -2,20 +2,16 @@ package com.insurance.vehicle.modules.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insurance.vehicle.common.exception.AiProviderException;
-import com.insurance.vehicle.common.storage.FileEncryptionService;
+import com.insurance.vehicle.common.storage.InMemoryStoredFiles;
+import com.insurance.vehicle.common.storage.StoredFile;
 import com.insurance.vehicle.modules.ai.service.OpenAiDamageVisionClient;
 import com.insurance.vehicle.modules.ai.service.OpenAiDamageVisionClient.VisionAnalysisResponse;
 import com.insurance.vehicle.modules.ai.service.OpenAiHttpClient;
 import com.insurance.vehicle.modules.claim.entity.Claim;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
-import org.springframework.test.util.ReflectionTestUtils;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -35,31 +31,21 @@ class OpenAiDamageVisionClientTest {
             + "\"damageItems\":[{\"component\":\"Front bumper\",\"location\":\"front\",\"damageType\":\"crack\",\"severity\":\"High\",\"confidence\":92,\"description\":\"cracked\"},"
             + "{\"component\":\"Right headlight\",\"location\":\"front-right\",\"damageType\":\"broken\",\"severity\":\"Medium\",\"confidence\":70,\"description\":\"broken\"}]}";
 
-    @TempDir
-    Path uploads;
-
     private OpenAiHttpClient http;
-    private FileEncryptionService encryption;
+    private InMemoryStoredFiles files;
     private OpenAiDamageVisionClient client;
 
     @BeforeEach
     void setUp() {
-        byte[] k = new byte[32];
-        new SecureRandom().nextBytes(k);
-        encryption = new FileEncryptionService();
-        ReflectionTestUtils.setField(encryption, "keyBase64", Base64.getEncoder().encodeToString(k));
-        ReflectionTestUtils.invokeMethod(encryption, "init");
+        files = new InMemoryStoredFiles();
         http = mock(OpenAiHttpClient.class);
-        client = new OpenAiDamageVisionClient(new ObjectMapper(), http, encryption);
-        ReflectionTestUtils.setField(client, "uploadDir", uploads.toString());
+        client = new OpenAiDamageVisionClient(new ObjectMapper(), http, files.service);
     }
 
-    private String storePhoto(String name, boolean encrypted) throws Exception {
-        Path dir = uploads.resolve("claims/c1/photos");
-        Files.createDirectories(dir);
-        if (encrypted) encryption.writeEncrypted(dir.resolve(name), PNG);
-        else Files.write(dir.resolve(name), PNG);
-        return "/uploads/claims/c1/photos/" + name;
+    private String storePhoto(String name, boolean image) {
+        String path = "claims/c1/photos/" + name;
+        files.service.save(path, StoredFile.Kind.FILE, image ? "image/png" : "application/pdf", PNG);
+        return "/uploads/" + path;
     }
 
     private Claim claim(List<String> photos) {
@@ -87,10 +73,10 @@ class OpenAiDamageVisionClientTest {
     }
 
     @Test
-    void oldUnencryptedPhotosStillWork() throws Exception {
-        when(http.chatJson(eq("damage-vision"), any())).thenReturn(REPLY);
-        client.analyzeDamagePhotos(claim(List.of(storePhoto("old.png", false))));
-        assertEquals(2, sentUserParts().size());
+    void aStoredFileThatIsNotAnImageIsNotSentToTheAi() {
+        VisionAnalysisResponse r = client.analyzeDamagePhotos(claim(List.of(storePhoto("report.pdf", false))));
+        assertEquals(0, r.getPhotosAnalysed());
+        verifyNoInteractions(http);
     }
 
     @Test
@@ -134,7 +120,7 @@ class OpenAiDamageVisionClientTest {
     }
 
     @Test
-    void photosThatCannotBeReadFromDisk_noAiCall_andAnEmptyResult() {
+    void photosThatAreNotInTheDatabase_noAiCall_andAnEmptyResult() {
         VisionAnalysisResponse r = client.analyzeDamagePhotos(claim(List.of("/uploads/claims/c1/photos/missing.png")));
         assertEquals(0, r.getPhotosAnalysed());
         verifyNoInteractions(http);

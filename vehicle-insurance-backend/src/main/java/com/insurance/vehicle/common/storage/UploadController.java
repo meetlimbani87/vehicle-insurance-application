@@ -1,7 +1,6 @@
 package com.insurance.vehicle.common.storage;
 
 import com.insurance.vehicle.common.exception.ResourceNotFoundException;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -10,43 +9,36 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 public class UploadController {
 
-    private final FileEncryptionService encryption;
-    private final Path root;
+    private final StoredFileService storedFiles;
 
-    public UploadController(FileEncryptionService encryption, @Value("${app.upload.dir}") String uploadDir) {
-        this.encryption = encryption;
-        this.root = Path.of(uploadDir).toAbsolutePath().normalize();
+    public UploadController(StoredFileService storedFiles) {
+        this.storedFiles = storedFiles;
     }
 
     @GetMapping("/uploads/{*path}")
     public ResponseEntity<byte[]> serve(@PathVariable String path) {
-        String relative = path.startsWith("/") ? path.substring(1) : path;
-        Path file = root.resolve(relative).normalize();
-        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+        StoredFileService.Content content;
+        try {
+            content = storedFiles.find(path)
+                    .orElseThrow(() -> new ResourceNotFoundException("File not found"));
+        } catch (com.insurance.vehicle.common.exception.BadRequestException e) {
             throw new ResourceNotFoundException("File not found");
         }
-        byte[] data = encryption.readDecrypted(file);
+        if (content.kind() == StoredFile.Kind.TEXT) {
+            throw new ResourceNotFoundException("The original PDF is not stored; only its text was kept.");
+        }
+        // Each upload has its own random name and never changes, so the browser may keep it for a day.
+        // That saves a database read (and Neon transfer) every time a page shows the same photo.
         return ResponseEntity.ok()
-                .contentType(mediaTypeFor(file.getFileName().toString()))
-                .cacheControl(CacheControl.noStore().cachePrivate())
+                .contentType(MediaType.parseMediaType(content.contentType()))
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePrivate())
                 .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
-                .body(data);
-    }
-
-    private MediaType mediaTypeFor(String name) {
-        String n = name.toLowerCase(Locale.ROOT);
-        if (n.endsWith(".png")) return MediaType.IMAGE_PNG;
-        if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return MediaType.IMAGE_JPEG;
-        if (n.endsWith(".webp")) return MediaType.parseMediaType("image/webp");
-        if (n.endsWith(".pdf")) return MediaType.APPLICATION_PDF;
-        return MediaType.APPLICATION_OCTET_STREAM;
+                .body(content.bytes());
     }
 }

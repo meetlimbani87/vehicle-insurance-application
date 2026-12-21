@@ -2,30 +2,24 @@ package com.insurance.vehicle.modules.ai.service;
 
 import com.insurance.vehicle.common.exception.BadRequestException;
 import com.insurance.vehicle.common.exception.FileStorageException;
-import com.insurance.vehicle.common.storage.FileEncryptionService;
+import com.insurance.vehicle.common.storage.StoredFile;
+import com.insurance.vehicle.common.storage.StoredFileService;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 @Service
 public class DocumentTextExtractor {
     private final LocalOcrService localOcr;
-    private final FileEncryptionService encryption;
+    private final StoredFileService storedFiles;
 
-    @Value("${app.upload.dir}")
-    private String uploadDir;
-
-    public DocumentTextExtractor(LocalOcrService localOcr, FileEncryptionService encryption) {
+    public DocumentTextExtractor(LocalOcrService localOcr, StoredFileService storedFiles) {
         this.localOcr = localOcr;
-        this.encryption = encryption;
+        this.storedFiles = storedFiles;
     }
 
     public String extractText(String documentUrl) {
@@ -37,22 +31,16 @@ public class DocumentTextExtractor {
             throw new BadRequestException("Document URL is required for AI extraction");
         }
 
-        String relativePath = documentUrl;
-        if (relativePath.startsWith("/uploads/")) {
-            relativePath = relativePath.substring("/uploads/".length());
-        } else if (relativePath.startsWith("/")) {
-            relativePath = relativePath.substring(1);
+        StoredFileService.Content stored = storedFiles.find(documentUrl)
+                .orElseThrow(() -> new BadRequestException("Policy document not found: " + documentUrl));
+
+        // PDFs uploaded for a policy are not kept: their text was extracted at upload time.
+        if (stored.kind() == StoredFile.Kind.TEXT) {
+            return new String(stored.bytes(), StandardCharsets.UTF_8);
         }
 
-        Path filePath = Path.of(uploadDir, relativePath);
-        File file = filePath.toFile();
-
-        if (!file.exists() || !file.isFile()) {
-            throw new BadRequestException("Policy document file not found on disk at: " + relativePath);
-        }
-
-        String fileName = file.getName().toLowerCase();
-        byte[] bytes = encryption.readDecrypted(filePath);
+        String fileName = stored.path().toLowerCase();
+        byte[] bytes = stored.bytes();
         if (fileName.endsWith(".pdf")) {
             return extractTextFromPdf(bytes, local);
         } else if (fileName.endsWith(".txt") || fileName.endsWith(".json") || fileName.endsWith(".csv")) {
@@ -61,7 +49,7 @@ public class DocumentTextExtractor {
             if (local) {
                 return localOcr.ocrImageBytes(bytes, fileName.substring(fileName.lastIndexOf('.')));
             }
-            return "Policy Document Image: " + file.getName();
+            return "Policy Document Image: " + fileName.substring(fileName.lastIndexOf('/') + 1);
         } else {
             throw new BadRequestException("Unsupported document type for AI extraction: " + fileName);
         }

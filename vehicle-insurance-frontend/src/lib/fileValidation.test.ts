@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FILES_PER_UPLOAD, MAX_FILE_SIZE_BYTES, validateFiles } from "@/lib/fileValidation";
+import { MAX_FILES_PER_UPLOAD, MAX_FILE_SIZE_BYTES, MAX_PDF_SIZE_BYTES, validateFiles } from "@/lib/fileValidation";
 
 const file = (name: string, size = 1000) => {
   const f = new File(["x"], name);
@@ -22,11 +22,18 @@ describe("validateFiles", () => {
     expect(rejectedMessages[0]).toContain("allowed file type");
   });
 
-  it("rejects files over 5MB but accepts exactly 5MB", () => {
+  it("rejects images over 5MB but accepts exactly 5MB", () => {
     const over = validateFiles([file("big.png", MAX_FILE_SIZE_BYTES + 1)], 0);
     expect(over.accepted).toHaveLength(0);
     expect(over.rejectedMessages[0]).toContain("too large");
     expect(validateFiles([file("edge.png", MAX_FILE_SIZE_BYTES)], 0).accepted).toHaveLength(1);
+  });
+
+  it("rejects PDFs over 2MB but accepts exactly 2MB", () => {
+    const over = validateFiles([file("big.pdf", MAX_PDF_SIZE_BYTES + 1)], 0);
+    expect(over.accepted).toHaveLength(0);
+    expect(over.rejectedMessages[0]).toMatch(/2MB/);
+    expect(validateFiles([file("edge.pdf", MAX_PDF_SIZE_BYTES)], 0).accepted).toHaveLength(1);
   });
 
   it("stops at the per-upload limit, counting files already staged", () => {

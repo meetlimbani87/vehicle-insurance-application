@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
   servlet:
     context-path: /api
 
@@ -8,14 +8,24 @@ spring:
     name: vehicle-insurance-backend
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/${DB_NAME:vehicle_insurance_db}
+    # Local default is unchanged. For a hosted database (Neon) set DB_URL, e.g.
+    # jdbc:postgresql://<host>/<db>?sslmode=require  (use the DIRECT host, not the "-pooler" one)
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/${DB_NAME:vehicle_insurance_db}}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:root}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      # Small pool for free-tier limits; Neon drops idle connections when it scales to zero,
+      # so connections are recycled before that and a cold start gets time to wake up.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: 0
+      idle-timeout: 120000
+      max-lifetime: 240000
+      connection-timeout: 30000
 
   jpa:
     open-in-view: false
-    show-sql: true
+    show-sql: ${SHOW_SQL:true}
     hibernate:
       ddl-auto: validate
     properties:
@@ -36,7 +46,8 @@ spring:
 
 app:
   cors:
-    allowed-origins: http://localhost:5173,http://localhost:4173
+    # Comma separated. On the host set CORS_ALLOWED_ORIGINS to the frontend URL (no trailing slash).
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
   jwt:
     secret: ${JWT_SECRET:local-dev-only-secret-please-change-in-production-vehicle-insurance-2026}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}

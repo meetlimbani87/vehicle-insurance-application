@@ -1,4 +1,6 @@
+// Photos are shrunk by the server after upload, so they may be bigger than a PDF (kept as is, or its text only).
 export const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+export const MAX_PDF_SIZE_BYTES = 2 * 1024 * 1024;
 export const MAX_FILES_PER_UPLOAD = 5;
 const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".pdf"];
 
@@ -18,8 +20,12 @@ export function validateFiles(newFiles: File[], alreadyStagedCount: number): Fil
       rejectedMessages.push(`"${file.name}" isn't an allowed file type (JPG, PNG, WEBP, PDF only)`);
       continue;
     }
+    if (extension === ".pdf" && file.size > MAX_PDF_SIZE_BYTES) {
+      rejectedMessages.push(`"${file.name}" is too large (max 2MB per PDF)`);
+      continue;
+    }
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      rejectedMessages.push(`"${file.name}" is too large (max 5MB per file)`);
+      rejectedMessages.push(`"${file.name}" is too large (max 5MB per image)`);
       continue;
     }
     if (count >= MAX_FILES_PER_UPLOAD) {

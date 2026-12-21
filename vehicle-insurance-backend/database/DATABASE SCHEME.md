@@ -263,3 +263,18 @@ Non-secret key/value settings that survive restarts (currently `ai.mode` = `api`
   do **not** exist in the schema. They are reserved version slots; fill them in only if the
   features are built (and never after they have been applied to a real database with different content).
 - Money columns (`premium_amount`, `amount`, `estimated_amount`, `actual_amount`) are whole `INTEGER` values.
+
+### stored_files (V24)
+Every uploaded file lives here (not on disk), so uploads survive hosts with an ephemeral filesystem. No foreign keys: `policy_documents`, `claim_photos` and `claim_documents` reference a row by URL (`/uploads/<path>`).
+| Column | Type | Constraints / Default |
+|---|---|---|
+| path | VARCHAR(500) | PK; the URL part after `/uploads/` (e.g. `claims/<id>/photos/<uuid>.jpg`) |
+| kind | VARCHAR(10) | NOT NULL; CHECK `FILE` \| `TEXT` |
+| content_type | VARCHAR(100) | NOT NULL (`image/jpeg`, `application/pdf`, `text/plain`, ...) |
+| size_bytes | INTEGER | NOT NULL (size of the encrypted `data`) |
+| data | BYTEA | NOT NULL; always AES-256-GCM encrypted (`FileEncryptionService`) |
+| created_at | TIMESTAMP | NOT NULL, default `now()` |
+
+- Images are resized (longest side 1600 px) and re-encoded as JPEG (kept under 1 MB) before encryption; EXIF rotation is applied.
+- PDFs uploaded under `policies/` are **not stored**: only the extracted text is kept (`kind = TEXT`, `text/plain`). Scanned PDFs with no text layer are rejected.
+- PDFs under `claims/` are stored as is (`kind = FILE`), capped at 2 MB.

@@ -3,19 +3,15 @@ package com.insurance.vehicle.modules.ai.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.insurance.vehicle.common.exception.AiProviderException;
-import com.insurance.vehicle.common.storage.FileEncryptionService;
+import com.insurance.vehicle.common.storage.StoredFile;
+import com.insurance.vehicle.common.storage.StoredFileService;
 import com.insurance.vehicle.modules.ai.assessment.ClaimAssessment;
 import com.insurance.vehicle.modules.ai.dto.VisualDamagePointDto;
 import com.insurance.vehicle.modules.claim.entity.Claim;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.*;
 
 @Service
@@ -57,17 +53,14 @@ public class OpenAiDamageVisionClient {
         }
         """;
 
-    @Value("${app.upload.dir:uploads}")
-    private String uploadDir;
-
     private final ObjectMapper objectMapper;
     private final OpenAiHttpClient openAi;
-    private final FileEncryptionService encryption;
+    private final StoredFileService storedFiles;
 
-    public OpenAiDamageVisionClient(ObjectMapper objectMapper, OpenAiHttpClient openAi, FileEncryptionService encryption) {
+    public OpenAiDamageVisionClient(ObjectMapper objectMapper, OpenAiHttpClient openAi, StoredFileService storedFiles) {
         this.objectMapper = objectMapper;
         this.openAi = openAi;
-        this.encryption = encryption;
+        this.storedFiles = storedFiles;
     }
 
     public VisionAnalysisResponse analyzeDamagePhotos(Claim claim) {
@@ -135,19 +128,11 @@ public class OpenAiDamageVisionClient {
 
     private String encodeFileToBase64(String photoUrl) {
         try {
-            String filename = photoUrl;
-            if (filename.contains("/uploads/")) {
-                filename = filename.substring(filename.indexOf("/uploads/") + 9);
-            } else if (filename.contains("/api/uploads/")) {
-                filename = filename.substring(filename.indexOf("/api/uploads/") + 13);
-            }
-            Path filePath = Paths.get(uploadDir, filename);
-            File file = filePath.toFile();
-            if (file.exists() && file.isFile()) {
-                byte[] bytes = encryption.readDecrypted(filePath);
-                String base64 = Base64.getEncoder().encodeToString(bytes);
-                String mimeType = filename.endsWith(".png") ? "image/png" : "image/jpeg";
-                return "data:" + mimeType + ";base64," + base64;
+            var stored = storedFiles.find(photoUrl);
+            if (stored.isPresent() && stored.get().kind() == StoredFile.Kind.FILE
+                    && stored.get().contentType().startsWith("image/")) {
+                String base64 = Base64.getEncoder().encodeToString(stored.get().bytes());
+                return "data:" + stored.get().contentType() + ";base64," + base64;
             }
         } catch (Exception e) {
             log.debug("Could not encode photo file to base64: {}", e.getMessage());

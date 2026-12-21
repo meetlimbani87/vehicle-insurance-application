@@ -86,52 +86,59 @@ class FileEncryptionTest {
         assertThrows(IllegalStateException.class, () -> service(Base64.getEncoder().encodeToString(new byte[16])));
     }
 
+    private static byte[] realPng() throws IOException {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(64, 48, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", bos);
+        return bos.toByteArray();
+    }
+
     @Test
-    void uploadedFile_isEncryptedOnDisk_andServedDecrypted(@TempDir Path dir) throws IOException {
-        FileEncryptionService enc = service(newKey());
-        LocalFileStorageService storage = new LocalFileStorageService(enc);
-        ReflectionTestUtils.setField(storage, "uploadDir", dir.toString());
+    void uploadedFile_isEncryptedInTheDatabase_andServedDecrypted() throws IOException {
+        InMemoryStoredFiles db = new InMemoryStoredFiles();
+        LocalFileStorageService storage = new LocalFileStorageService(db.service);
 
-        String url = storage.store(new MockMultipartFile("file", "damage.png", "image/png", PNG), "claims/abc/photos");
-        Path onDisk = dir.resolve(url.substring("/uploads/".length()));
+        String url = storage.store(new MockMultipartFile("file", "damage.png", "image/png", realPng()), "claims/abc/photos");
 
-        byte[] stored = Files.readAllBytes(onDisk);
-        assertTrue(enc.isEncrypted(stored));
-        assertFalse(Arrays.equals(stored, PNG));
+        byte[] stored = db.rows.get(url.substring("/uploads/".length())).getData();
+        assertTrue(db.encryption.isEncrypted(stored));
 
-        UploadController controller = new UploadController(enc, dir.toString());
+        UploadController controller = new UploadController(db.service);
         var response = controller.serve("/" + url.substring("/uploads/".length()));
-        assertArrayEquals(PNG, response.getBody());
-        assertEquals("image/png", String.valueOf(response.getHeaders().getContentType()));
-        assertTrue(String.valueOf(response.getHeaders().getCacheControl()).contains("no-store"));
+        assertNotNull(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(response.getBody())));
+        assertEquals("image/jpeg", String.valueOf(response.getHeaders().getContentType()));
+        String cache = String.valueOf(response.getHeaders().getCacheControl());
+        assertTrue(cache.contains("private") && cache.contains("max-age=86400"), cache);
     }
 
     @Test
-    void uploadController_blocksPathTraversal_andMissingFiles(@TempDir Path dir) throws IOException {
-        Path outside = dir.getParent().resolve("secret-outside.txt");
-        Files.writeString(outside, "secret");
-        try {
-            UploadController controller = new UploadController(service(newKey()), dir.toString());
-            assertThrows(ResourceNotFoundException.class, () -> controller.serve("/../secret-outside.txt"));
-            assertThrows(ResourceNotFoundException.class, () -> controller.serve("/nope.png"));
-        } finally {
-            Files.deleteIfExists(outside);
-        }
+    void uploadController_blocksPathTraversal_missingFiles_andTextOnlyPdfs() {
+        InMemoryStoredFiles db = new InMemoryStoredFiles();
+        UploadController controller = new UploadController(db.service);
+        assertThrows(ResourceNotFoundException.class, () -> controller.serve("/../secret-outside.txt"));
+        assertThrows(ResourceNotFoundException.class, () -> controller.serve("/nope.png"));
+
+        db.service.save("policies/p1/documents/a.pdf", StoredFile.Kind.TEXT, "text/plain", "text".getBytes());
+        assertThrows(ResourceNotFoundException.class, () -> controller.serve("/policies/p1/documents/a.pdf"));
     }
 
     @Test
-    void migrator_encryptsExistingPlainFiles_once(@TempDir Path dir) throws Exception {
-        FileEncryptionService enc = service(newKey());
-        Path plain = dir.resolve("old.png");
-        Files.write(plain, PNG);
-        UploadEncryptionMigrator migrator = new UploadEncryptionMigrator(enc, dir.toString());
+    void importer_copiesDiskFilesIntoTheDatabase_once_andLeavesTheDiskFileAlone(@TempDir Path dir) throws Exception {
+        InMemoryStoredFiles db = new InMemoryStoredFiles();
+        LocalFileStorageService storage = new LocalFileStorageService(db.service);
+        Path photos = Files.createDirectories(dir.resolve("claims/c1/photos"));
+        byte[] png = realPng();
+        Files.write(photos.resolve("old.png"), png);                       // old plain file
+        Files.write(photos.resolve("enc.png"), db.encryption.encrypt(png)); // old encrypted file
+        LegacyUploadImporter importer = new LegacyUploadImporter(db.encryption, db.service, storage, dir.toString(), true);
 
-        migrator.run(null);
-        byte[] after = Files.readAllBytes(plain);
-        assertTrue(enc.isEncrypted(after));
-        assertArrayEquals(PNG, enc.decrypt(after));
+        importer.run(null);
+        assertTrue(db.service.exists("claims/c1/photos/old.png"));
+        assertTrue(db.service.exists("claims/c1/photos/enc.png"));
+        assertTrue(Files.exists(photos.resolve("old.png")));
 
-        migrator.run(null);
-        assertArrayEquals(after, Files.readAllBytes(plain), "already-encrypted files are left alone");
+        byte[] first = db.rows.get("claims/c1/photos/old.png").getData();
+        importer.run(null);
+        assertSame(first, db.rows.get("claims/c1/photos/old.png").getData(), "already-imported files are left alone");
     }
 }
