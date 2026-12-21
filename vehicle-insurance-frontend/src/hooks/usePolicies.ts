@@ -64,6 +64,10 @@ export function useCreatePolicy() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [QUERY_KEYS.POLICIES] });
+      // Creating a policy also creates its payment schedule and a notification on the server.
+      // Without this the cached (5 min) lists would still show the old, empty data.
+      qc.invalidateQueries({ queryKey: [QUERY_KEYS.PAYMENTS] });
+      qc.invalidateQueries({ queryKey: [QUERY_KEYS.NOTIFICATIONS] });
       toast.success("Policy created successfully");
     },
     onError: (err: Error) => toast.error(err.message),

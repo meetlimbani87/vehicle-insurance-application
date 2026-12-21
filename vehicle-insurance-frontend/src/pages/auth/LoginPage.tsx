@@ -9,6 +9,7 @@ import AuthVisualPanel from "@/components/auth/AuthVisualPanel";
 import { loginSchema, type LoginInput } from "@/schemas/authSchemas";
 import { useLogin } from "@/hooks/useAuth";
 import { ZodError } from "zod";
+import { EMAIL_MAX, PASSWORD_MAX, sanitizeEmail } from "@/lib/inputFilters";
 import { toast } from "sonner";
 
 export default function LoginPage() {
@@ -87,9 +88,11 @@ export default function LoginPage() {
                   <Input
                     id="login-email"
                     type="email"
+                    maxLength={EMAIL_MAX}
+                    autoComplete="email"
                     placeholder="you@example.com"
                     value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    onChange={(e) => setForm({ ...form, email: sanitizeEmail(e.target.value) })}
                     className="pl-9"
                     aria-invalid={!!errors.email}
                     aria-describedby={errors.email ? "login-email-error" : undefined}
@@ -118,6 +121,8 @@ export default function LoginPage() {
                   <Input
                     id="login-password"
                     type={showPassword ? "text" : "password"}
+                    maxLength={PASSWORD_MAX}
+                    autoComplete="current-password"
                     placeholder="••••••••"
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}

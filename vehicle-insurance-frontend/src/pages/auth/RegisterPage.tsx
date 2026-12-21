@@ -11,6 +11,7 @@ import { registerSchema, type RegisterInput } from "@/schemas/authSchemas";
 import { useRegister } from "@/hooks/useAuth";
 import TermsModal from "@/components/ui/TermsModal";
 import { ZodError } from "zod";
+import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX, PHONE_LENGTH, sanitizeEmail, sanitizeName, sanitizePhone } from "@/lib/inputFilters";
 import { toast } from "sonner";
 
 export default function RegisterPage() {
@@ -46,7 +47,12 @@ export default function RegisterPage() {
   };
 
   const updateField = (field: keyof RegisterInput, value: string) => {
-    setForm({ ...form, [field]: value });
+    const clean =
+      field === "phone" ? sanitizePhone(value)
+      : field === "name" ? sanitizeName(value)
+      : field === "email" ? sanitizeEmail(value)
+      : value;
+    setForm({ ...form, [field]: clean });
   };
 
   return (
@@ -97,6 +103,8 @@ export default function RegisterPage() {
                   <Input
                     id="register-name"
                     placeholder="John Doe"
+                    maxLength={NAME_MAX}
+                    autoComplete="name"
                     value={form.name}
                     onChange={(e) => updateField("name", e.target.value)}
                     className="pl-9"
@@ -116,6 +124,8 @@ export default function RegisterPage() {
                       id="register-email"
                       type="email"
                       placeholder="you@example.com"
+                      maxLength={EMAIL_MAX}
+                      autoComplete="email"
                       value={form.email}
                       onChange={(e) => updateField("email", e.target.value)}
                       className="pl-9"
@@ -132,6 +142,10 @@ export default function RegisterPage() {
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="register-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      maxLength={PHONE_LENGTH}
                       placeholder="9876543210"
                       value={form.phone}
                       onChange={(e) => updateField("phone", e.target.value)}
@@ -151,6 +165,8 @@ export default function RegisterPage() {
                   <Input
                     id="register-password"
                     type={showPassword ? "text" : "password"}
+                    maxLength={PASSWORD_MAX}
+                    autoComplete="new-password"
                     placeholder="••••••••"
                     value={form.password}
                     onChange={(e) => updateField("password", e.target.value)}
@@ -178,6 +194,8 @@ export default function RegisterPage() {
                   <Input
                     id="register-confirm-password"
                     type={showConfirm ? "text" : "password"}
+                    maxLength={PASSWORD_MAX}
+                    autoComplete="new-password"
                     placeholder="••••••••"
                     value={form.confirmPassword}
                     onChange={(e) => updateField("confirmPassword", e.target.value)}

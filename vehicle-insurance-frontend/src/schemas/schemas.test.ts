@@ -21,7 +21,34 @@ describe("auth schemas", () => {
 
   it("registration rejects a short name or phone", () => {
     const r = registerSchema.safeParse({ name: "R", email: "r@x.com", phone: "123", password: "secret1", confirmPassword: "secret1" });
-    expect(issues(r)).toEqual(expect.arrayContaining(["name: Name is required", "phone: Enter a valid phone number"]));
+    expect(issues(r)).toEqual(expect.arrayContaining(["name: Name is required", "phone: Enter a valid 10-digit phone number"]));
+  });
+});
+
+describe("register field limits", () => {
+  const base = { name: "Rahul Mehta", email: "r@x.com", phone: "9876543210", password: "secret1", confirmPassword: "secret1" };
+
+  it("phone must be exactly 10 digits: no letters, no 11th digit", () => {
+    expect(registerSchema.safeParse(base).success).toBe(true);
+    for (const phone of ["98765432101", "98765abcde", "987 654 3210", "+919876543210", "98765432"]) {
+      expect(issues(registerSchema.safeParse({ ...base, phone }))).toContain("phone: Enter a valid 10-digit phone number");
+    }
+  });
+
+  it("name allows letters, spaces and . ' - but not digits or symbols, and is capped at 50", () => {
+    for (const name of ["Rahul Mehta", "Anne-Marie O'Neil", "J. R. Patel", "राहुल मेहता"]) {
+      expect(registerSchema.safeParse({ ...base, name }).success).toBe(true);
+    }
+    for (const name of ["Rahul123", "R@hul", "1Rahul", "a".repeat(51)]) {
+      expect(registerSchema.safeParse({ ...base, name }).success).toBe(false);
+    }
+  });
+
+  it("email and password have an upper limit", () => {
+    expect(registerSchema.safeParse({ ...base, email: "a".repeat(95) + "@x.com" }).success).toBe(false);
+    const long = "p".repeat(73);
+    expect(registerSchema.safeParse({ ...base, password: long, confirmPassword: long }).success).toBe(false);
+    expect(loginSchema.safeParse({ email: "a@b.com", password: long }).success).toBe(false);
   });
 });
 
