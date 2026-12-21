@@ -2,8 +2,6 @@ import { Link } from "react-router";
 import { Shield } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 
-// Lucide dropped brand/social marks, so these are hand-drawn minimal glyphs
-// kept intentionally simple to match the rest of the icon system.
 function XGlyph(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" {...props}>

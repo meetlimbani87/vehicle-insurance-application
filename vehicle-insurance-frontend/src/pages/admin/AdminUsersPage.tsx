@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { type User } from "@/mock/mockUsers";
+import { type User } from "@/types/user";
 import { useAdminUsers, useUpdateUserStatus, useCreateAdminUser } from "@/hooks/useAdminUsers";
 import PageHeader from "@/components/layout/PageHeader";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,6 @@ export default function AdminUsersPage() {
   const [viewUser, setViewUser] = useState<User | null>(null);
   const [showCreateAdminModal, setShowCreateAdminModal] = useState(false);
 
-  // New Admin Form State
   const [adminForm, setAdminForm] = useState({ name: "", email: "", password: "", phone: "" });
 
   const setSorting = (field: "name" | "policiesCount" | "claimsCount", order: "asc" | "desc") => {
@@ -98,7 +97,6 @@ export default function AdminUsersPage() {
         }
       />
 
-      {/* Account Type Segmented Tab Bar */}
       <div className="flex items-center gap-1.5 bg-muted/40 p-1 rounded-xl border border-border w-fit">
         <button
           onClick={() => setRoleFilter("")}
@@ -129,7 +127,6 @@ export default function AdminUsersPage() {
         </button>
       </div>
 
-      {/* Filters Bar */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -155,8 +152,7 @@ export default function AdminUsersPage() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b bg-muted/40 text-muted-foreground uppercase font-bold text-[11px]">
-                  
-                  {/* Sortable Name Column with Dual Arrow Buttons */}
+
                   <th scope="col" className="text-left py-3 px-4">
                     <div className="flex items-center gap-1.5">
                       <span>Name</span>
@@ -188,7 +184,6 @@ export default function AdminUsersPage() {
                   <th scope="col" className="text-left py-3 px-4 hidden md:table-cell">Email</th>
                   <th scope="col" className="text-left py-3 px-4 hidden lg:table-cell">Phone</th>
 
-                  {/* Sortable Policies Column with Dual Arrow Buttons */}
                   <th scope="col" className="text-left py-3 px-4">
                     <div className="flex items-center gap-1.5">
                       <span>Policies</span>
@@ -217,7 +212,6 @@ export default function AdminUsersPage() {
                     </div>
                   </th>
 
-                  {/* Sortable Claims Column with Dual Arrow Buttons */}
                   <th scope="col" className="text-left py-3 px-4">
                     <div className="flex items-center gap-1.5">
                       <span>Claims</span>
@@ -312,7 +306,6 @@ export default function AdminUsersPage() {
         </CardContent>
       </Card>
 
-      {/* User Profile View Dialog */}
       <Dialog open={!!viewUser} onOpenChange={() => setViewUser(null)}>
         <DialogHeader>
           <DialogTitle className="text-base font-bold">User Account Profile &bull; {viewUser?.name}</DialogTitle>
@@ -336,7 +329,6 @@ export default function AdminUsersPage() {
         </DialogFooter>
       </Dialog>
 
-      {/* Create Admin Dialog */}
       <Dialog open={showCreateAdminModal} onOpenChange={setShowCreateAdminModal}>
         <DialogHeader>
           <DialogTitle className="text-base font-bold flex items-center gap-2">

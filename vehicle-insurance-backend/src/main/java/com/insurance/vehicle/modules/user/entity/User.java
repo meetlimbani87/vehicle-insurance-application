@@ -10,9 +10,6 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * User account. Maps to the `users` table (V1__create_users_table.sql).
- */
 @Entity
 @Table(name = "users")
 @Data
@@ -20,7 +17,6 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class User {
-
     @Id
     @GeneratedValue
     @Column(columnDefinition = "uuid", updatable = false, nullable = false)
@@ -42,22 +38,11 @@ public class User {
     @Column(nullable = false, length = 20)
     private UserRole role;
 
-    // "ACTIVE" | "SUSPENDED" - kept as a plain string to match the DB check constraint
     @Column(nullable = false, length = 20)
     private String status;
 
-    // Nullable - not collected at registration, only ever set later via Profile settings
     @Column(length = 255)
     private String address;
-
-    @Column(name = "email_notifications", nullable = false)
-    private boolean emailNotifications;
-
-    @Column(name = "sms_notifications", nullable = false)
-    private boolean smsNotifications;
-
-    @Column(name = "in_app_notifications", nullable = false)
-    private boolean inAppNotifications;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

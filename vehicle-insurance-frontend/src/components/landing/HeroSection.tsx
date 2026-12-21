@@ -15,7 +15,6 @@ export default function HeroSection() {
       id="home"
       className="relative overflow-hidden bg-brand-primary pt-32 pb-24 sm:pt-40 sm:pb-32"
     >
-      {/* Coverage-ring backdrop — tinted (not white) and masked away from the copy column so it never fights the headline for contrast */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{ maskImage: "radial-gradient(55% 60% at 22% 45%, transparent 45%, black 80%)" }}
@@ -33,7 +32,6 @@ export default function HeroSection() {
       />
 
       <div className="relative max-w-6xl mx-auto px-4 sm:px-6 grid lg:grid-cols-[1.05fr_0.95fr] gap-14 lg:gap-8 items-center">
-        {/* Copy column */}
         <motion.div
           initial="hidden"
           animate="show"
@@ -114,20 +112,17 @@ export default function HeroSection() {
           </motion.div>
         </motion.div>
 
-        {/* Illustration column */}
         <motion.div
           initial={{ opacity: 0, scale: 0.94, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
           className="relative mx-auto w-full max-w-md lg:max-w-none"
         >
-          {/* Orbit rings */}
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="h-[110%] w-[110%] rounded-full border border-white/[0.08]" />
             <div className="absolute h-[80%] w-[80%] rounded-full border border-dashed border-white/[0.1] animate-[spin_60s_linear_infinite]" />
           </div>
 
-          {/* Central dashboard mock card */}
           <motion.div
             animate={{ y: [0, -10, 0] }}
             transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
@@ -175,7 +170,6 @@ export default function HeroSection() {
             </div>
           </motion.div>
 
-          {/* Floating stat cards */}
           <motion.div
             animate={{ y: [0, 12, 0] }}
             transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.3 }}

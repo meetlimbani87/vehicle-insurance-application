@@ -13,14 +13,12 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/policies")
 public class PolicyAiAnalysisController {
-
     private final AiPolicyAnalysisService aiPolicyAnalysisService;
 
     public PolicyAiAnalysisController(AiPolicyAnalysisService aiPolicyAnalysisService) {
         this.aiPolicyAnalysisService = aiPolicyAnalysisService;
     }
 
-    // POST /api/policies/{policyId}/ai-analysis - triggers AI structured extraction for an uploaded policy document
     @PostMapping("/{policyId}/ai-analysis")
     public ResponseEntity<PolicyAiAnalysisResponse> analyzePolicy(
             @PathVariable UUID policyId,
@@ -28,13 +26,13 @@ public class PolicyAiAnalysisController {
             @AuthenticationPrincipal CustomUserDetails currentUser
     ) {
         String documentUrl = body != null ? body.get("documentUrl") : null;
+        String mode = body != null ? body.get("mode") : null;
         PolicyAiAnalysisResponse response = aiPolicyAnalysisService.analyzePolicyDocument(
-                policyId, currentUser.getUser(), documentUrl
+                policyId, currentUser.getUser(), documentUrl, mode
         );
         return ResponseEntity.ok(response);
     }
 
-    // GET /api/policies/{policyId}/ai-analysis - retrieves latest saved AI analysis
     @GetMapping("/{policyId}/ai-analysis")
     public ResponseEntity<PolicyAiAnalysisResponse> getLatestAnalysis(
             @PathVariable UUID policyId,
@@ -46,11 +44,11 @@ public class PolicyAiAnalysisController {
         return ResponseEntity.ok(response);
     }
 
-    // POST /api/policies/extract-preview - extracts facts from an unpersisted document to auto-fill policy creation form
     @PostMapping(value = "/extract-preview", consumes = "multipart/form-data")
     public ResponseEntity<com.insurance.vehicle.modules.ai.dto.PolicyExtractionResult> extractPreview(
-            @RequestParam("file") org.springframework.web.multipart.MultipartFile file
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestParam(value = "mode", required = false) String mode
     ) {
-        return ResponseEntity.ok(aiPolicyAnalysisService.extractPreview(file));
+        return ResponseEntity.ok(aiPolicyAnalysisService.extractPreview(file, mode));
     }
 }

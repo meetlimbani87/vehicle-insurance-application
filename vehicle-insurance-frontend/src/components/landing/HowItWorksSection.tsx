@@ -44,7 +44,6 @@ export default function HowItWorksSection() {
         </motion.div>
 
         <div className="relative grid sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
-          {/* Connecting line — desktop only, encodes the sequence */}
           <div className="hidden lg:block absolute top-6 left-[12.5%] right-[12.5%] h-px bg-gradient-to-r from-transparent via-border to-transparent" />
 
           {STEPS.map((step, i) => (

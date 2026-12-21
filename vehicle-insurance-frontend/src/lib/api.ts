@@ -1,8 +1,5 @@
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api";
 
-// Uploaded files (claim photos/policy documents/etc.) are served by a resource
-// handler registered on the same Spring app, so they live under the same
-// "/api" context-path as every other endpoint — NOT at the bare origin.
 export function resolveUploadUrl(path: string) {
   if (!path) return "";
   return path.startsWith("http") ? path : `${BASE_URL}${path}`;
@@ -24,7 +21,6 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
 
     if (!res.ok) {
       if (res.status === 401 || res.status === 403) {
-        // Do not force redirect if token is missing or in mock mode
         console.warn(`[API Warning] ${endpoint} returned ${res.status}`);
       }
       const err = await res.json().catch(() => ({}));

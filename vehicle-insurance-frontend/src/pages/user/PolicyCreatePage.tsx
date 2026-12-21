@@ -1,8 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { motion } from "framer-motion";
 import { ZodError } from "zod";
-import { ArrowLeft, ArrowRight, Upload, File, X, Loader2, Sparkles, AlertTriangle, CheckCircle2, Shield, Car, Bike, Truck, CarFront, FileText, CreditCard } from "lucide-react";
+import { ArrowLeft, ArrowRight, Upload, File, X, Loader2, Sparkles, AlertTriangle, CheckCircle2, Shield, Car, Bike, Truck, CarFront, FileText, CreditCard, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { vehicleStepSchema, policyStepSchema, type CreatePolicyInput } from "@/schemas/policySchemas";
 import { useCreatePolicy, useUploadPolicyDocuments } from "@/hooks/usePolicies";
 import { useExtractPolicyDocumentPreview } from "@/hooks/useAiAnalysis";
+import { reportAiFailure, reportAiSuccess } from "@/lib/aiFallbackStore";
+import { usePremiumEstimate, installmentsFor } from "@/hooks/usePremiumEstimate";
 import { validateFiles } from "@/lib/fileValidation";
 import { toast } from "sonner";
 import { ROUTES } from "@/constants/routes";
@@ -25,7 +27,6 @@ const pageVariants = {
 
 const steps = ["Vehicle Details", "Policy Details", "Documents & Review"];
 
-// Helper to sanitize extracted string values
 const sanitizeField = (value: string | null | undefined, maxLen: number, alphaNumericOnly = false): string => {
   if (!value) return "";
   let clean = value.trim();
@@ -39,7 +40,6 @@ const sanitizeField = (value: string | null | undefined, maxLen: number, alphaNu
   return clean;
 };
 
-// Intelligent vehicle type detection
 const detectVehicleType = (make?: string | null, model?: string | null, rawType?: string | null): "car" | "suv" | "two-wheeler" | "commercial" => {
   const combined = `${rawType || ""} ${make || ""} ${model || ""}`.toLowerCase().trim();
 
@@ -80,6 +80,7 @@ export default function PolicyCreatePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<File[]>([]);
   const [autoFilled, setAutoFilled] = useState(false);
+  const [createdPolicyId, setCreatedPolicyId] = useState<string | null>(null);
   const [confidence, setConfidence] = useState<number | null>(null);
 
   const navigate = useNavigate();
@@ -95,28 +96,9 @@ export default function PolicyCreatePage() {
     maxClaimsPerYear: "2", maxClaimsPerMonth: "1",
   });
 
-  // Calculate Total Amount & Per-Installment Amount dynamically
-  const { totalAmount, installmentAmount, installmentCount } = useMemo(() => {
-    let base = 14500;
-    if (form.vehicleType === "two-wheeler") base = 8400;
-    else if (form.vehicleType === "suv") base = 22000;
-    else if (form.vehicleType === "commercial") base = 32000;
-
-    let mult = 1.0;
-    if (form.coverageType === "own-damage") mult = 0.8;
-    else if (form.coverageType === "third-party") mult = 0.5;
-
-    const total = Math.round(base * mult);
-
-    let count = 1;
-    if (form.paymentInterval === "monthly") count = 12;
-    else if (form.paymentInterval === "quarterly") count = 4;
-    else if (form.paymentInterval === "half-yearly") count = 2;
-
-    const perInst = Math.round(total / count);
-
-    return { totalAmount: total, installmentAmount: perInst, installmentCount: count };
-  }, [form.vehicleType, form.coverageType, form.paymentInterval]);
+  const premiumEstimate = usePremiumEstimate(form.vehicleType, form.coverageType, form.vehicleYear);
+  const totalAmount = premiumEstimate.data ?? null;
+  const installmentAmount = totalAmount == null ? null : Math.round(totalAmount / installmentsFor(form.paymentInterval));
 
   const updateField = (field: keyof CreatePolicyInput, value: string) => {
     let cleanVal = value;
@@ -124,7 +106,7 @@ export default function PolicyCreatePage() {
       cleanVal = value.replaceAll(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 11);
     }
     const newForm = { ...form, [field]: cleanVal };
-    
+
     if (field === "vehicleMake" || field === "vehicleModel") {
       const autoType = detectVehicleType(
         field === "vehicleMake" ? value : newForm.vehicleMake,
@@ -162,13 +144,19 @@ export default function PolicyCreatePage() {
     return fieldErrors;
   };
 
-  const handleDocumentAutoFill = (selectedFile: File) => {
+  const handleDocumentAutoFill = (selectedFile: File, mode?: "local") => {
     if (!files.some((f) => f.name === selectedFile.name)) {
       setFiles((prev) => [...prev, selectedFile]);
     }
 
-    extractPreview.mutate(selectedFile, {
+    extractPreview.mutate({ file: selectedFile, mode }, {
+      onError: (err) => {
+        if (mode !== "local") {
+          reportAiFailure("policy-extract", err.message, () => handleDocumentAutoFill(selectedFile, "local"));
+        }
+      },
       onSuccess: (extracted) => {
+        reportAiSuccess("policy-extract");
         setAutoFilled(true);
         if (extracted.confidence) setConfidence(extracted.confidence);
 
@@ -197,23 +185,27 @@ export default function PolicyCreatePage() {
         const preFilledForm: CreatePolicyInput = {
           vehicleMake: extMake,
           vehicleModel: extModel,
-          vehicleYear: String(extracted.vehicle?.year || form.vehicleYear || new Date().getFullYear()),
+          vehicleYear: String(extracted.vehicle?.year || form.vehicleYear || ""),
           registrationNo: sanitizeField(extracted.vehicle?.registrationNo, 11, true) || form.registrationNo,
           vehicleType: vType,
-          policyNumber: sanitizeField(extracted.policyNumber, 30, true) || form.policyNumber || `POL-2024-${Math.floor(1000 + Math.random() * 9000)}`,
-          insuranceCompany: sanitizeField(extracted.insuranceCompany, 80) || form.insuranceCompany || "HDFC Ergo",
-          startDate: extracted.coverage?.startDate || form.startDate || new Date().toISOString().split("T")[0],
-          endDate: extracted.coverage?.endDate || form.endDate || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+          policyNumber: sanitizeField(extracted.policyNumber, 30, true) || form.policyNumber,
+          insuranceCompany: sanitizeField(extracted.insuranceCompany, 80) || form.insuranceCompany,
+          startDate: extracted.coverage?.startDate || form.startDate,
+          endDate: extracted.coverage?.endDate || form.endDate,
           coverageType: covType,
           paymentInterval: payInterval,
-          firstPaymentDate: extracted.payment?.nextPaymentDate || form.firstPaymentDate || form.startDate || new Date().toISOString().split("T")[0],
+          firstPaymentDate: extracted.payment?.nextPaymentDate || form.firstPaymentDate || extracted.coverage?.startDate || form.startDate,
           maxClaimsPerYear: "2",
           maxClaimsPerMonth: "1",
         };
 
         setForm(preFilledForm);
         setErrors({});
-        toast.success("AI pre-filled policy form details!");
+        if (extracted.source === "local") {
+          toast.warning("Filled using local analysis (about 80% accurate). Check every field before continuing.", { duration: 8000 });
+        } else {
+          toast.success("AI pre-filled policy form details!");
+        }
       },
     });
   };
@@ -235,22 +227,31 @@ export default function PolicyCreatePage() {
   };
 
   const handleSubmit = async () => {
-    const fieldErrors = validateFormStep(1, form);
-    if (Object.keys(fieldErrors).length > 0) {
-      setErrors(fieldErrors);
-      toast.error("Please fix policy fields before submitting.");
-      return;
+    if (!createdPolicyId) {
+      const fieldErrors = validateFormStep(1, form);
+      if (Object.keys(fieldErrors).length > 0) {
+        setErrors(fieldErrors);
+        toast.error("Please fix policy fields before submitting.");
+        return;
+      }
     }
 
+    let policyId = createdPolicyId;
     try {
-      const created = await createPolicy.mutateAsync(form);
+      if (!policyId) {
+        const created = await createPolicy.mutateAsync(form);
+        policyId = created.id;
+        setCreatedPolicyId(policyId);
+      }
       if (files.length > 0) {
-        await uploadDocuments.mutateAsync({ id: created.id, files });
+        await uploadDocuments.mutateAsync({ id: policyId, files });
       }
       toast.success("Policy created successfully!");
-      navigate(ROUTES.POLICY_DETAIL(created.id));
+      navigate(ROUTES.POLICY_DETAIL(policyId));
     } catch {
-      // Error handled by hook
+      if (policyId) {
+        toast.info("Your policy is created. Only the document upload failed. Press \"Reupload Documents\" to try again.", { duration: 10000 });
+      }
     }
   };
 
@@ -264,7 +265,6 @@ export default function PolicyCreatePage() {
         description="Fill in vehicle details, configure policy coverage & claim allowance caps, and upload documents"
       />
 
-      {/* AI Document Auto-fill Banner */}
       <Card className="border-brand-accent/20 bg-brand-accent/5 shadow-2xs">
         <CardContent className="p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -323,13 +323,10 @@ export default function PolicyCreatePage() {
         </CardContent>
       </Card>
 
-      {/* Main 2-Column Responsive Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left Column: Form Wizard (7 cols) */}
+
         <div className="lg:col-span-7 space-y-5">
 
-          {/* Validation Warnings */}
           {activeStepErrorsCount > 0 && (
             <div className="p-3.5 rounded-xl border border-destructive/30 bg-destructive/10 flex items-start gap-2 text-xs text-destructive">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -344,7 +341,6 @@ export default function PolicyCreatePage() {
             </div>
           )}
 
-          {/* Step Progress Bar */}
           <Card className="border shadow-2xs">
             <CardContent className="p-4 space-y-3">
               <div className="flex justify-between items-center text-xs">
@@ -367,7 +363,6 @@ export default function PolicyCreatePage() {
             </CardContent>
           </Card>
 
-          {/* Form Step Cards */}
           <Card className="border shadow-xs">
             <CardHeader className="border-b pb-4">
               <CardTitle className="text-base font-bold flex items-center justify-between">
@@ -381,8 +376,7 @@ export default function PolicyCreatePage() {
             </CardHeader>
             <CardContent className="pt-5">
               <motion.div key={step} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.2 }}>
-                
-                {/* STEP 0: VEHICLE DETAILS */}
+
                 {step === 0 && (
                   <div className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -427,7 +421,6 @@ export default function PolicyCreatePage() {
                   </div>
                 )}
 
-                {/* STEP 1: POLICY DETAILS & CLAIM ALLOWANCE */}
                 {step === 1 && (
                   <div className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -489,7 +482,6 @@ export default function PolicyCreatePage() {
                       </div>
                     </div>
 
-                    {/* Claim Allowance Cap Selection */}
                     <div className="p-4 rounded-xl border bg-muted/30 space-y-3">
                       <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                         <Shield className="h-4 w-4 text-brand-primary" /> Policy Claim Allowance & Frequency Cap
@@ -530,7 +522,6 @@ export default function PolicyCreatePage() {
                   </div>
                 )}
 
-                {/* STEP 2: DOCUMENTS & REVIEW */}
                 {step === 2 && (
                   <div className="space-y-4">
                     <div className="p-4 bg-brand-primary/5 rounded-xl text-xs space-y-2 border border-brand-primary/20">
@@ -599,7 +590,6 @@ export default function PolicyCreatePage() {
               </motion.div>
             </CardContent>
 
-            {/* Navigation Buttons Footer */}
             <div className="border-t p-4 flex items-center justify-between gap-3 bg-muted/20">
               <Button
                 variant="outline"
@@ -620,31 +610,46 @@ export default function PolicyCreatePage() {
                   Next Step <ArrowRight className="h-4 w-4 ml-1.5" />
                 </Button>
               ) : (
-                <Button
-                  size="sm"
-                  onClick={handleSubmit}
-                  disabled={createPolicy.isPending || uploadDocuments.isPending}
-                  className="text-xs h-9 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer shadow-xs"
-                >
-                  {createPolicy.isPending || uploadDocuments.isPending ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" /> Submitting Policy...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4 mr-2" /> Submit Policy Application
-                    </>
+                <div className="flex items-center gap-2">
+                  {createdPolicyId && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate(ROUTES.POLICY_DETAIL(createdPolicyId))}
+                      disabled={uploadDocuments.isPending}
+                      className="text-xs h-9 px-4 cursor-pointer"
+                    >
+                      Skip documents
+                    </Button>
                   )}
-                </Button>
+                  <Button
+                    size="sm"
+                    onClick={handleSubmit}
+                    disabled={createPolicy.isPending || uploadDocuments.isPending}
+                    className="text-xs h-9 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer shadow-xs"
+                  >
+                    {createPolicy.isPending || uploadDocuments.isPending ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" /> {createdPolicyId ? "Uploading..." : "Submitting Policy..."}
+                      </>
+                    ) : createdPolicyId ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2" /> Reupload Documents
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 mr-2" /> Submit Policy Application
+                      </>
+                    )}
+                  </Button>
+                </div>
               )}
             </div>
           </Card>
         </div>
 
-        {/* Right Column: Live Digital Policy Preview & AI Assistant Sidebar (5 cols) */}
         <div className="lg:col-span-5 space-y-5">
-          
-          {/* Live Digital Policy Pass Card */}
+
           <Card className="border bg-gradient-to-br from-card via-card to-brand-primary/5 p-5 space-y-4 shadow-xs">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-3">
@@ -688,7 +693,6 @@ export default function PolicyCreatePage() {
               </div>
             </div>
 
-            {/* Claim Frequency Cap Gauge */}
             <div className="p-3.5 rounded-xl border bg-background space-y-1">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-bold text-foreground flex items-center gap-1.5">
@@ -706,20 +710,18 @@ export default function PolicyCreatePage() {
               </p>
             </div>
 
-            {/* Financial Schedule */}
             <div className="p-3.5 rounded-xl border bg-brand-primary/5 border-brand-primary/20 space-y-2">
               <div className="flex justify-between items-baseline">
                 <span className="text-xs text-muted-foreground font-semibold">Total Premium</span>
-                <span className="text-lg font-extrabold text-foreground">₹{totalAmount.toLocaleString()}</span>
+                <span className="text-lg font-extrabold text-foreground">{totalAmount == null ? "Enter the vehicle year" : `₹${totalAmount.toLocaleString("en-IN")}`}</span>
               </div>
               <div className="flex justify-between items-baseline text-xs pt-1 border-t">
                 <span className="text-muted-foreground">Scheduled Payment</span>
-                <span className="font-bold text-brand-primary">₹{installmentAmount.toLocaleString()} {form.paymentInterval === "monthly" ? "/ mo" : "/ installment"}</span>
+                <span className="font-bold text-brand-primary">{installmentAmount == null ? "-" : `₹${installmentAmount.toLocaleString("en-IN")} ${form.paymentInterval === "monthly" ? "/ mo" : "/ installment"}`}</span>
               </div>
             </div>
           </Card>
 
-          {/* AI Assistant Help Card */}
           <Card className="border bg-muted/30 p-4 space-y-2 text-xs">
             <div className="flex items-center gap-2 text-brand-accent font-bold">
               <Sparkles className="h-4 w-4" /> AI Document Guidance

@@ -1,15 +1,11 @@
 import jsPDF from "jspdf";
 
-/**
- * Generates and downloads an official Payment Receipt PDF
- */
 export function generateReceiptPDF(item: any) {
   const doc = new jsPDF();
   const dateStr = new Date().toISOString().split("T")[0];
   const receiptNo = item.receiptNo || "REC-2026-VERIFIED";
 
-  // Banner Header
-  doc.setFillColor(15, 23, 42); // slate-900
+  doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, 210, 42, "F");
 
   doc.setTextColor(255, 255, 255);
@@ -22,7 +18,6 @@ export function generateReceiptPDF(item: any) {
   doc.text("Official Payment Receipt & Proof of Coverage", 14, 32);
   doc.text(`Issued Date: ${dateStr}`, 145, 22);
 
-  // Section Title
   doc.setTextColor(30, 41, 59);
   doc.setFontSize(14);
   doc.setFont("helvetica", "bold");
@@ -58,7 +53,6 @@ export function generateReceiptPDF(item: any) {
 
   doc.line(14, y + 4, 196, y + 4);
 
-  // Footer Note
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text("This receipt certifies policy continuity. VehicleInsure digital vault verification intact.", 14, y + 16);
@@ -67,15 +61,11 @@ export function generateReceiptPDF(item: any) {
   doc.save(`Receipt_${item.policyNumber}_${receiptNo}.pdf`);
 }
 
-/**
- * Generates and downloads an official Claim Assessment Report PDF
- */
 export function generateClaimReportPDF(claim: any) {
   const doc = new jsPDF();
   const dateStr = new Date().toISOString().split("T")[0];
 
-  // Header Banner
-  doc.setFillColor(30, 41, 59); // slate-800
+  doc.setFillColor(30, 41, 59);
   doc.rect(0, 0, 210, 42, "F");
 
   doc.setTextColor(255, 255, 255);
@@ -88,7 +78,6 @@ export function generateClaimReportPDF(claim: any) {
   doc.text(`Claim #: ${claim.claimNumber || 'N/A'}`, 14, 32);
   doc.text(`Report Date: ${dateStr}`, 145, 22);
 
-  // Body Title
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(13);
   doc.setFont("helvetica", "bold");
@@ -119,7 +108,6 @@ export function generateClaimReportPDF(claim: any) {
 
   doc.line(14, y + 2, 196, y + 2);
 
-  // Financial Section
   y += 12;
   doc.setFontSize(13);
   doc.setFont("helvetica", "bold");
@@ -144,7 +132,6 @@ export function generateClaimReportPDF(claim: any) {
 
   doc.line(14, y + 2, 196, y + 2);
 
-  // Description Section
   y += 12;
   doc.setFontSize(13);
   doc.setFont("helvetica", "bold");

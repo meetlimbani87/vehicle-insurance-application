@@ -13,10 +13,9 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class UnderwriterRecommendationDto {
-
-    private String riskLevel; // "Low Risk" | "Moderate Risk" | "High Risk"
-    private Integer fraudScore; // 0 to 100
-    private String approvalRecommendation; // "Fast-Track Approve" | "Standard Review" | "Request Documents" | "Reject"
+    private String riskLevel;
+    private Integer fraudScore;
+    private String approvalRecommendation;
     private Boolean fastTrackEligible;
     private String reasoningSummary;
 

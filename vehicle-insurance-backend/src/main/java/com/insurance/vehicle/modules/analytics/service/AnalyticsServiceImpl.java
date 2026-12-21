@@ -22,11 +22,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-// Data for the four analytics charts. Read-only aggregates over
-// Policy, Claim, Vehicle and ClaimTimelineEvent.
 @Service
 public class AnalyticsServiceImpl implements AnalyticsService {
-
     private static final String[] MONTH_LABELS = {
             "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
     };
@@ -61,7 +58,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         );
     }
 
-    // All 12 months of the current year, Jan-Dec, zero-filled where there were no claims
     private List<MonthlyCount> claimsByMonth(List<Claim> allClaims) {
         int currentYear = Year.now().getValue();
         Map<Integer, Long> counts = allClaims.stream()
@@ -76,7 +72,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         return result;
     }
 
-    // Every policy, grouped by its current status
     private List<StatusCount> policyStatusBreakdown() {
         Map<String, Long> counts = policyRepository.findAll().stream()
                 .collect(Collectors.groupingBy(p -> p.getStatus().toDisplayValue(), LinkedHashMap::new, Collectors.counting()));
@@ -86,7 +81,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 .toList();
     }
 
-    // Every registered vehicle, grouped by type (Title-Case for display)
     private List<CategoryCount> vehicleCategories() {
         Map<String, Long> counts = vehicleRepository.findAll().stream()
                 .collect(Collectors.groupingBy(Vehicle::getVehicleType, LinkedHashMap::new, Collectors.counting()));
@@ -96,10 +90,6 @@ public class AnalyticsServiceImpl implements AnalyticsService {
                 .toList();
     }
 
-    // Average number of days between a claim being Filed and being Closed,
-    // grouped by the month it was closed in. Uses the real ClaimTimelineEvent
-    // history (not just current status) since that's the only place both
-    // timestamps actually live.
     private List<MonthlyDays> avgSettlementTimeByMonth(List<Claim> allClaims) {
         Map<Integer, List<Long>> durationsByMonth = new LinkedHashMap<>();
 
@@ -118,7 +108,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
             LocalDate closedDate = timeline.stream()
                     .filter(e -> "Closed".equals(e.getStatus()))
                     .map(e -> e.getCreatedAt().toLocalDate())
-                    .reduce((first, second) -> second) // last "Closed" event, in case of re-opens
+                    .reduce((first, second) -> second)
                     .orElse(null);
 
             if (closedDate == null) {

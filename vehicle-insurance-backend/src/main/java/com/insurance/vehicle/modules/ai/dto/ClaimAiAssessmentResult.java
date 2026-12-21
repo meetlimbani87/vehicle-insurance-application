@@ -13,14 +13,18 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ClaimAiAssessmentResult {
-
-    private String eligibility; // "Eligible" | "Needs Review" | "Ineligible"
-    private Double confidence; // 0.0 - 1.0
-    private Double approvalProbability; // 0.0 - 1.0 (Final Claim Acceptance Chance %)
-    private Integer photoConsistencyScore; // 0 to 100%
+    private String eligibility;
+    private Double confidence;
+    private Double approvalProbability;
+    private Integer photoConsistencyScore;
     private Integer estimatedAmount;
     private String reasoning;
-    private String recommendedAction; // "Approve" | "Manual Review" | "Reject"
+    private String recommendedAction;
+    private String costUncertainty;
+    private DescriptionReview descriptionReview;
+
+    @Builder.Default
+    private List<CrossCheck> crossChecks = new ArrayList<>();
 
     @Builder.Default
     private List<ClaimDamagePointDto> damagePoints = new ArrayList<>();

@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-// Shape matches the frontend's Notification interface (src/mock/mockNotifications.ts) field-for-field
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

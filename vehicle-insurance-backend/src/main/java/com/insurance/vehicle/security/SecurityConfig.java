@@ -13,8 +13,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-
-
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final org.springframework.web.cors.CorsConfigurationSource corsConfigurationSource;
@@ -39,26 +37,15 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // CORS preflight (OPTIONS) requests never carry an Authorization header -
-                        // if these hit the auth checks below first, Spring Security rejects them
-                        // before CorsConfig ever gets a chance to add CORS headers, and the browser
-                        // reports it as "blocked by CORS policy" even though the real cause is this.
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/auth/**").permitAll()
-                        // Policy module is now real (Postgres-backed, owned per-user), so it's the
-                        // first one locked down: every /policies/** call needs a valid JWT.
                         .requestMatchers("/policies/**").authenticated()
-                        // Claim module is now real too - role/ownership checks happen
-                        // inside ClaimServiceImpl, but a valid JWT is required first.
                         .requestMatchers("/claims/**").authenticated()
                         .requestMatchers("/payments/**").authenticated()
                         .requestMatchers("/notifications/**").authenticated()
                         .requestMatchers("/users/**").authenticated()
-                        // Admin section: role-checked, not just authenticated - nothing
-                        // under here is ever customer-facing
+                        .requestMatchers("/ai/**").authenticated()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
-                        // TODO: everything else is still open, lock the remaining
-                        // endpoints down (authenticated() / hasRole) one module at a time
                         .anyRequest().permitAll()
                 )
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthenticationEntryPoint))

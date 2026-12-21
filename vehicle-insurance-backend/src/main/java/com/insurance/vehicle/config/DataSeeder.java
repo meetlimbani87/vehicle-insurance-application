@@ -17,23 +17,9 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 
-/**
- * Dev-only convenience seeding: one demo customer with one vehicle + policy
- * (+ matching payment record), so the app has something to look at right
- * after a fresh `mvn spring-boot:run` without needing to click through
- * registration + the create-policy wizard.
- *
- * Seeds demo Users, Vehicles, Policies and Payments only.
- *
- * The admin account already comes from V1__create_users_table.sql, so it isn't
- * added again here.
- *
- * Skipped in the "prod" profile, this is just demo data.
- */
 @Component
 @Profile("!prod")
 public class DataSeeder implements CommandLineRunner {
-
     private static final String DEMO_EMAIL = "demo@vehicle.com";
     private static final String DEMO_PASSWORD = "demo1234";
 
@@ -60,8 +46,6 @@ public class DataSeeder implements CommandLineRunner {
         this.notificationService = notificationService;
     }
 
-    // Runs once on every app startup; each seed step checks for existing data
-    // first so re-running it (e.g. every dev restart) never creates duplicates
     @Override
     public void run(String... args) {
         User demoUser = userRepository.findByEmailIgnoreCase(DEMO_EMAIL)
@@ -72,7 +56,6 @@ public class DataSeeder implements CommandLineRunner {
         }
     }
 
-    // Creates the demo customer account. Login: demo@vehicle.com / demo1234
     private User seedDemoUser() {
         User user = User.builder()
                 .name("Demo Customer")
@@ -81,14 +64,10 @@ public class DataSeeder implements CommandLineRunner {
                 .phone("9876543210")
                 .role(UserRole.USER)
                 .status("ACTIVE")
-                .emailNotifications(true)
-                .smsNotifications(false)
-                .inAppNotifications(true)
                 .build();
         return userRepository.save(user);
     }
 
-    // Creates one vehicle + one active policy for the demo user
     private void seedDemoPolicy(User owner) {
         Vehicle vehicle = vehicleRepository.findByRegistrationNoIgnoreCase("MH12AB1234")
                 .orElseGet(() -> vehicleRepository.save(

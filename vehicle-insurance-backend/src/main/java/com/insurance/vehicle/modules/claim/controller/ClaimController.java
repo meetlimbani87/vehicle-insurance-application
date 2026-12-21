@@ -17,7 +17,6 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/claims")
 public class ClaimController {
-
     private final ClaimService claimService;
     private final com.insurance.vehicle.modules.ai.service.ClaimAiAssessmentService claimAiAssessmentService;
 
@@ -29,13 +28,11 @@ public class ClaimController {
         this.claimAiAssessmentService = claimAiAssessmentService;
     }
 
-    // GET /api/claims - the current user's own claims, or every claim if they're an admin
     @GetMapping
     public ResponseEntity<List<ClaimResponse>> getClaims(@AuthenticationPrincipal CustomUserDetails currentUser) {
         return ResponseEntity.ok(claimService.getClaims(currentUser.getUser()));
     }
 
-    // GET /api/claims/{id} - a single claim, ownership/role-checked
     @GetMapping("/{id}")
     public ResponseEntity<ClaimResponse> getClaim(
             @PathVariable UUID id,
@@ -44,7 +41,6 @@ public class ClaimController {
         return ResponseEntity.ok(claimService.getClaimById(id, currentUser.getUser()));
     }
 
-    // GET /api/claims/{id}/timeline - the claim's real history, oldest first
     @GetMapping("/{id}/timeline")
     public ResponseEntity<List<ClaimTimelineResponse>> getTimeline(
             @PathVariable UUID id,
@@ -53,7 +49,6 @@ public class ClaimController {
         return ResponseEntity.ok(claimService.getTimeline(id, currentUser.getUser()));
     }
 
-    // POST /api/claims - files a new claim against one of the current user's own policies
     @PostMapping
     public ResponseEntity<ClaimResponse> createClaim(
             @Valid @RequestBody ClaimCreateRequest request,
@@ -64,7 +59,6 @@ public class ClaimController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    // PATCH /api/claims/{id}/status - admin-only (Approve/Reject/etc.)
     @PatchMapping("/{id}/status")
     public ResponseEntity<ClaimResponse> updateStatus(
             @PathVariable UUID id,
@@ -76,7 +70,6 @@ public class ClaimController {
         return ResponseEntity.ok(response);
     }
 
-    // PATCH /api/claims/{id}/actual-amount - claim owner (or admin) records the settled amount
     @PatchMapping("/{id}/actual-amount")
     public ResponseEntity<ClaimResponse> updateActualAmount(
             @PathVariable UUID id,
@@ -88,7 +81,6 @@ public class ClaimController {
         return ResponseEntity.ok(response);
     }
 
-    // POST /api/claims/{id}/close - claim owner (or admin) closes the case out
     @PostMapping("/{id}/close")
     public ResponseEntity<ClaimResponse> closeCase(
             @PathVariable UUID id,
@@ -99,7 +91,6 @@ public class ClaimController {
         return ResponseEntity.ok(response);
     }
 
-    // POST /api/claims/{id}/notes - adds a free-text progress note
     @PostMapping("/{id}/notes")
     public ResponseEntity<ClaimResponse> addNote(
             @PathVariable UUID id,
@@ -109,7 +100,6 @@ public class ClaimController {
         return ResponseEntity.ok(claimService.addNote(id, currentUser.getUser(), request));
     }
 
-    // POST /api/claims/{id}/photos - real multipart upload of one or more damage photos
     @PostMapping(value = "/{id}/photos", consumes = "multipart/form-data")
     public ResponseEntity<ClaimResponse> uploadPhotos(
             @PathVariable UUID id,
@@ -119,7 +109,6 @@ public class ClaimController {
         return ResponseEntity.ok(claimService.uploadPhotos(id, currentUser.getUser(), files));
     }
 
-    // POST /api/claims/{id}/documents - real multipart upload of supporting documents
     @PostMapping(value = "/{id}/documents", consumes = "multipart/form-data")
     public ResponseEntity<ClaimResponse> uploadDocuments(
             @PathVariable UUID id,
@@ -129,12 +118,12 @@ public class ClaimController {
         return ResponseEntity.ok(claimService.uploadDocuments(id, currentUser.getUser(), files));
     }
 
-    // POST /api/claims/{id}/ai-assessment - triggers AI claim eligibility & damage assessment
     @PostMapping("/{id}/ai-assessment")
     public ResponseEntity<ClaimResponse> assessClaim(
             @PathVariable UUID id,
+            @RequestParam(value = "mode", required = false) String mode,
             @AuthenticationPrincipal CustomUserDetails currentUser
     ) {
-        return ResponseEntity.ok(claimAiAssessmentService.assessClaim(id, currentUser.getUser()));
+        return ResponseEntity.ok(claimAiAssessmentService.assessClaim(id, currentUser.getUser(), mode));
     }
 }

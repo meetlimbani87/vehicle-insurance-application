@@ -42,7 +42,6 @@ export default function LoginPage() {
         subtext="Sign in to track policies, file claims, and manage payments — all from a single dashboard."
       />
 
-      {/* Auth column — layered background so it's never flat white */}
       <div className="relative flex items-center justify-center overflow-hidden px-4 py-10 sm:p-8">
         <div
           className="pointer-events-none absolute inset-0"

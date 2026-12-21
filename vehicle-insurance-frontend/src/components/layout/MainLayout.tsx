@@ -77,9 +77,6 @@ export default function MainLayout({ isAdmin }: MainLayoutProps) {
 
   return (
     <div className="relative min-h-screen bg-secondary/70">
-      {/* Layered tint anchored to the sidebar edge — keeps the content area from
-          reading as flat white against the navy rail. Fixed so it doesn't scroll
-          away and expose plain white beneath long pages. */}
       <div
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
@@ -87,7 +84,6 @@ export default function MainLayout({ isAdmin }: MainLayoutProps) {
             "radial-gradient(46rem 26rem at -6% -8%, rgba(46,109,164,0.09), transparent 60%), radial-gradient(34rem 22rem at 108% 6%, rgba(14,156,136,0.06), transparent 55%)",
         }}
       />
-      {/* Sidebar overlay (mobile) */}
       <AnimatePresence>
         {sidebarOpen && (
           <motion.div
@@ -102,7 +98,6 @@ export default function MainLayout({ isAdmin }: MainLayoutProps) {
         )}
       </AnimatePresence>
 
-      {/* Sidebar */}
       <aside
         className={cn(
           "fixed top-0 left-0 z-50 h-full bg-brand-primary transition-[width,transform] duration-300 lg:translate-x-0 flex flex-col",
@@ -218,7 +213,6 @@ export default function MainLayout({ isAdmin }: MainLayoutProps) {
         </div>
       </aside>
 
-      {/* Main content */}
       <div className={cn("transition-[margin] duration-300", collapsed ? "lg:ml-16" : "lg:ml-64")}>
         <TopBar
           breadcrumbs={breadcrumbs}
@@ -237,7 +231,6 @@ export default function MainLayout({ isAdmin }: MainLayoutProps) {
           </div>
         </main>
 
-        {/* Bottom Page Scroll Progression Bar (Spans Left-to-Right Across Main White Content Area) */}
         <div
           className={cn(
             "fixed bottom-0 right-0 z-40 h-1.5 bg-muted/40 transition-[left] duration-300 pointer-events-none border-t border-border/40",

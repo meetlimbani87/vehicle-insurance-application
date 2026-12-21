@@ -5,14 +5,11 @@ import AdminRoute from "./AdminRoute";
 import PublicOnlyRoute from "./PublicOnlyRoute";
 import RouteErrorPage from "@/components/RouteErrorPage";
 
-// Landing
 import LandingPage from "@/pages/LandingPage";
 
-// Auth
 import LoginPage from "@/pages/auth/LoginPage";
 import RegisterPage from "@/pages/auth/RegisterPage";
 
-// User pages
 import DashboardPage from "@/pages/user/DashboardPage";
 import ApplicationsPage from "@/pages/user/ApplicationsPage";
 import PolicyCreatePage from "@/pages/user/PolicyCreatePage";

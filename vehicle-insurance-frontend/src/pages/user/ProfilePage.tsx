@@ -1,13 +1,12 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { User, Lock, Bell, Loader2, ShieldCheck, Mail, Phone, MapPin, CheckCircle2, KeyRound, Sparkles, Smartphone, Inbox } from "lucide-react";
+import { User, Lock, Loader2, ShieldCheck, Mail, Phone, MapPin, CheckCircle2, KeyRound } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { useProfile, useUpdateProfile, useChangePassword, useUpdateNotificationPreferences } from "@/hooks/useProfile";
+import { useProfile, useUpdateProfile, useChangePassword } from "@/hooks/useProfile";
 import { usePolicies } from "@/hooks/usePolicies";
 import { useClaims } from "@/hooks/useClaims";
 import PageHeader from "@/components/layout/PageHeader";
@@ -21,7 +20,6 @@ export default function ProfilePage() {
 
   const updateProfile = useUpdateProfile();
   const changePassword = useChangePassword();
-  const updateNotifPrefs = useUpdateNotificationPreferences();
 
   const [form, setForm] = useState({ name: "", phone: "", address: "" });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
@@ -42,16 +40,6 @@ export default function ProfilePage() {
     });
   };
 
-  const handleTogglePref = (key: "emailNotifications" | "smsNotifications" | "inAppNotifications", value: boolean) => {
-    if (!profile) return;
-    updateNotifPrefs.mutate({
-      emailNotifications: profile.emailNotifications,
-      smsNotifications: profile.smsNotifications,
-      inAppNotifications: profile.inAppNotifications,
-      [key]: value,
-    });
-  };
-
   if (isLoading || !profile) {
     return (
       <div className="flex justify-center py-24">
@@ -66,15 +54,12 @@ export default function ProfilePage() {
 
   return (
     <motion.div variants={pageVariants} initial="initial" animate="animate" className="space-y-6 max-w-6xl mx-auto pb-12">
-      <PageHeader title="Profile & Account Settings" description="Manage your personal information, security credentials, and communication preferences" />
+      <PageHeader title="Profile & Account Settings" description="Manage your personal information and your password" />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left Identity Sidebar Card (4 Cols) */}
+
         <div className="lg:col-span-4 space-y-5">
-          {/* Digital Member Card */}
           <div className="relative rounded-2xl bg-gradient-to-br from-slate-900 via-brand-secondary to-brand-primary p-5 text-white shadow-lg overflow-hidden border border-white/10">
-            {/* Background Glow Overlay */}
             <div className="absolute -top-12 -right-12 h-36 w-36 rounded-full bg-brand-primary/20 blur-2xl pointer-events-none" />
             <div className="absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-cyan-400/20 blur-2xl pointer-events-none" />
 
@@ -83,9 +68,6 @@ export default function ProfilePage() {
                 <ShieldCheck className="h-5 w-5 text-emerald-400" />
                 <span className="text-xs font-bold tracking-widest uppercase text-white/80">VehicleInsure Card</span>
               </div>
-              <Badge className="bg-white/15 text-white border-white/20 text-[10px] px-2 py-0.5 font-bold">
-                Platinum Tier
-              </Badge>
             </div>
 
             <div className="my-6 relative z-10 flex items-center justify-between">
@@ -113,7 +95,6 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Policyholder Quick Summary Card */}
           <Card className="border bg-card shadow-xs">
             <CardContent className="p-4 space-y-3">
               <p className="text-xs font-bold text-foreground uppercase tracking-wider">Account Overview</p>
@@ -146,70 +127,10 @@ export default function ProfilePage() {
               </div>
             </CardContent>
           </Card>
-
-          {/* Section 3: Notification & Alert Preferences (Moved to Left Sidebar) */}
-          <Card className="border bg-card shadow-xs">
-            <CardHeader className="border-b pb-3">
-              <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Bell className="h-4 w-4 text-brand-accent" /> Notification Preferences
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-lg bg-brand-primary/10 text-brand-primary shrink-0">
-                    <Inbox className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-foreground">Email Updates</p>
-                    <p className="text-[10px] text-muted-foreground">Claims & policy notices</p>
-                  </div>
-                </div>
-                <Switch
-                  checked={profile.emailNotifications}
-                  onCheckedChange={(v) => handleTogglePref("emailNotifications", v)}
-                />
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 shrink-0">
-                    <Smartphone className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-foreground">SMS Alerts</p>
-                    <p className="text-[10px] text-muted-foreground">Payout & surveyor SMS</p>
-                  </div>
-                </div>
-                <Switch
-                  checked={profile.smsNotifications}
-                  onCheckedChange={(v) => handleTogglePref("smsNotifications", v)}
-                />
-              </div>
-
-              <div className="flex items-center justify-between p-3 rounded-xl border bg-muted/20">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-lg bg-brand-secondary/10 text-brand-secondary shrink-0">
-                    <Sparkles className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-foreground">In-App AI Push</p>
-                    <p className="text-[10px] text-muted-foreground">AI damage scan alerts</p>
-                  </div>
-                </div>
-                <Switch
-                  checked={profile.inAppNotifications}
-                  onCheckedChange={(v) => handleTogglePref("inAppNotifications", v)}
-                />
-              </div>
-            </CardContent>
-          </Card>
         </div>
 
-        {/* Right Settings Columns Area (8 Cols) */}
         <div className="lg:col-span-8 space-y-6">
-          
-          {/* Section 1: Personal Information */}
+
           <Card className="border bg-card shadow-xs">
             <CardHeader className="border-b pb-4">
               <CardTitle className="text-base font-bold flex items-center gap-2">
@@ -252,7 +173,6 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Section 2: Security & Password Update */}
           <Card className="border bg-card shadow-xs">
             <CardHeader className="border-b pb-4">
               <CardTitle className="text-base font-bold flex items-center gap-2">

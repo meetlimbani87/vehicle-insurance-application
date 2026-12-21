@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { toast } from "sonner";
-import { type Policy } from "@/mock/mockPolicies";
+import { type Policy } from "@/types/policy";
 import type { CreatePolicyInput } from "@/schemas/policySchemas";
 import { apiFetch, apiUpload } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/useAuth";
@@ -12,8 +12,6 @@ export function usePolicies() {
   return useQuery({
     queryKey: [QUERY_KEYS.POLICIES, user?.id, user?.email],
     queryFn: async () => {
-      // Real backend data only. A genuinely empty result (new user, no
-      // policies yet) is returned as-is instead of being masked by demo data.
       const data = (await apiFetch("/policies")) as Policy[];
 
       if (!Array.isArray(data)) return [];
@@ -62,8 +60,6 @@ export function useCreatePolicy() {
         ownerName: user?.name,
         insuredName: user?.name,
       };
-      // No offline fallback: if this fails, the user needs to know it
-      // wasn't actually saved, not see a fake "success".
       return (await apiFetch("/policies", { method: "POST", body: JSON.stringify(payload) })) as Policy;
     },
     onSuccess: () => {
@@ -74,7 +70,6 @@ export function useCreatePolicy() {
   });
 }
 
-// Real file upload — sends actual File objects as multipart/form-data
 export function useUploadPolicyDocuments() {
   const qc = useQueryClient();
   return useMutation({

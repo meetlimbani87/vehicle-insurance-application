@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/constants/queryKeys";
-import type { AuditLog } from "@/mock/mockAuditLogs";
+import type { AuditLog } from "@/types/auditLog";
 import { apiFetch } from "@/lib/api";
 
 export function useAuditLogs() {

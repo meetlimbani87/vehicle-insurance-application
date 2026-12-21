@@ -7,7 +7,5 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ClaimTimelineRepository extends JpaRepository<ClaimTimelineEvent, Long> {
-
-    // A claim's full history, oldest first - reconstructs the timeline in order
     List<ClaimTimelineEvent> findAllByClaim_IdOrderByCreatedAtAsc(UUID claimId);
 }

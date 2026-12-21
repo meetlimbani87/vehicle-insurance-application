@@ -10,14 +10,13 @@ import java.util.List;
 
 @Component
 public class ClaimMapper {
-
     public ClaimResponse toResponse(Claim claim) {
         List<ClaimResponse.DamagePoint> points = (claim.getDamagePoints() != null)
                 ? claim.getDamagePoints().stream().map(this::toDamagePoint).toList()
                 : new ArrayList<>();
 
         int confidence = claim.getAiConfidence() != null ? claim.getAiConfidence() : 0;
-        
+
         ClaimResponse.DamageAssessment assessment = claim.getDamageEligibility() != null
                 ? new ClaimResponse.DamageAssessment(points, claim.getDamageEligibility(), confidence)
                 : null;
@@ -43,7 +42,11 @@ public class ClaimMapper {
                 assessment,
                 new ArrayList<>(claim.getNotes()),
                 new ArrayList<>(claim.getPhotos()),
-                new ArrayList<>(claim.getDocuments())
+                new ArrayList<>(claim.getDocuments()),
+                claim.getGarageQuotationAmount(),
+                claim.getGarageQuotationNote(),
+                claim.getSurveyorApprovedAmount(),
+                claim.getSurveyorApprovedNote()
         );
     }
 

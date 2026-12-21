@@ -19,6 +19,7 @@ erDiagram
     policies ||--o{ payment_schedules : "billed by"
     policies ||--o{ policy_documents : "attaches"
     policies ||--o{ policy_ai_analyses : "analysed by"
+    claims ||--o| ai_feedback : "admin decision on"
     claims ||--o{ claim_damage_points : has
     claims ||--o{ claim_timeline_events : "history"
     claims ||--o{ claim_notes : has
@@ -30,7 +31,7 @@ All foreign keys are `ON DELETE CASCADE` unless marked otherwise above.
 
 ## Tables
 
-### users (V1, V16)
+### users (V1, V16; notification preference columns dropped in V23)
 | Column | Type | Constraints / Default |
 |---|---|---|
 | id | UUID | PK |
@@ -41,9 +42,6 @@ All foreign keys are `ON DELETE CASCADE` unless marked otherwise above.
 | role | VARCHAR(20) | NOT NULL, default `USER`; CHECK `USER` \| `ADMIN` |
 | status | VARCHAR(20) | NOT NULL, default `ACTIVE`; CHECK `ACTIVE` \| `SUSPENDED` |
 | address | VARCHAR(255) | nullable (V16) |
-| email_notifications | BOOLEAN | NOT NULL, default `true` (V16) |
-| sms_notifications | BOOLEAN | NOT NULL, default `false` (V16) |
-| in_app_notifications | BOOLEAN | NOT NULL, default `true` (V16) |
 | created_at / updated_at | TIMESTAMP | NOT NULL, default `now()` |
 
 Index: `idx_users_email` on `LOWER(email)`. A seed admin account is inserted by V1
@@ -204,6 +202,58 @@ Immutable "who did what" trail; `user_name` is snapshotted so entries survive us
 | created_at | TIMESTAMP | NOT NULL, default `now()` |
 
 Indexes: `created_at DESC`, `entity`.
+
+### ai_usage_logs (V19)
+One row per call to the AI provider; token counts come from the provider's own `usage` block.
+| Column | Type | Constraints / Default |
+|---|---|---|
+| id | UUID | PK |
+| feature | VARCHAR(50) | NOT NULL (`policy-extraction` \| `claim-assessment` \| `damage-vision`) |
+| provider / model | VARCHAR | NOT NULL |
+| prompt_tokens / completion_tokens / total_tokens | INTEGER | NOT NULL, default 0 |
+| success | BOOLEAN | NOT NULL, default `true` |
+| error_message | VARCHAR(500) | nullable |
+| duration_ms | INTEGER | nullable |
+| limit_requests, remaining_requests, limit_tokens, remaining_tokens | INTEGER | nullable (provider rate-limit headers) |
+| reset_requests, reset_tokens | VARCHAR(30) | nullable |
+| created_at | TIMESTAMP | NOT NULL, default `now()` |
+
+Index: `created_at DESC`.
+
+### ai_feedback (V20)
+A human admin's decision on an AI-assessed claim (admin review is the manual last resort). One row per claim.
+| Column | Type | Constraints / Default |
+|---|---|---|
+| id | UUID | PK |
+| claim_id | UUID | NOT NULL, UNIQUE, FK → claims(id) CASCADE |
+| admin_user_id | UUID | nullable, FK → users(id) SET NULL |
+| ai_eligibility | VARCHAR(30) | NOT NULL (`Eligible` \| `Needs Review` \| `Ineligible`) |
+| ai_probability | INTEGER | 0-100, nullable |
+| ai_estimated_amount | INTEGER | nullable |
+| decision | VARCHAR(20) | NOT NULL; CHECK `Approved` \| `Rejected` |
+| agreed | BOOLEAN | NULL when the AI said `Needs Review` |
+| final_amount | INTEGER | nullable, set when the settlement is recorded |
+| created_at / updated_at | TIMESTAMP | NOT NULL, default `now()` |
+
+Index: `updated_at DESC`. Used with strong damping (see `CLAUDE.md`).
+
+### claim_assessments (V22)
+Latest structured assessment of a claim (checks, category scores, damage items, cost breakdown) stored as JSON, one row per claim.
+| Column | Type | Constraints |
+|---|---|---|
+| id | UUID | PK |
+| claim_id | UUID | NOT NULL, UNIQUE, FK -> claims(id) CASCADE |
+| mode | VARCHAR(10) | `api` or `local` |
+| eligibility | VARCHAR(30) | `Eligible` / `Needs Review` / `Ineligible` |
+| match_score | INTEGER | AI Eligibility Match Score, 0-100 (not an approval probability) |
+| assessment_json | TEXT | the full assessment shown by the dashboard |
+| created_at / updated_at | TIMESTAMP | default `now()` |
+
+`claims` also gained (V22) `garage_quotation_amount`, `garage_quotation_note`, `surveyor_approved_amount`, `surveyor_approved_note`.
+`claims.estimated_amount` holds the AI estimate only; the three repair-cost values never overwrite each other.
+
+### app_settings (V21)
+Non-secret key/value settings that survive restarts (currently `ai.mode` = `api` | `local`). Never stores API keys.
 
 ## Notes
 

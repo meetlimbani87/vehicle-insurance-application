@@ -13,19 +13,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-/**
- * Runs once per request: if a valid "Authorization: Bearer <token>" header
- * is present, loads the user and populates the SecurityContext so
- * @AuthenticationPrincipal / @PreAuthorize can use it downstream.
- *
- * Everything currently stays permitAll() in SecurityConfig, so this filter
- * doesn't block anyone yet - it just makes "who is the logged-in user"
- * available to any controller that wants it, and gets us ready to lock
- * down endpoints module-by-module later.
- */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
-
     private final JwtTokenProvider jwtTokenProvider;
     private final CustomUserDetailsService userDetailsService;
 
@@ -40,7 +29,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain
     ) throws ServletException, IOException {
-
         String token = extractToken(request);
 
         if (token != null && jwtTokenProvider.validateToken(token) && SecurityContextHolder.getContext().getAuthentication() == null) {
@@ -54,7 +42,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (Exception e) {
-                // Token was structurally valid but the user is gone/renamed - treat as anonymous
                 SecurityContextHolder.clearContext();
             }
         }

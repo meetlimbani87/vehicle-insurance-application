@@ -8,12 +8,6 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-/**
- * One entry in a claim's real history - recorded every time the claim moves
- * to a new status (Filed, Under Review, Approved, Rejected, Closed). Read
- * back oldest-first to reconstruct "what happened to this claim, in order".
- * Maps to `claim_timeline_events` (V7__create_claim_timeline_events_table.sql).
- */
 @Entity
 @Table(name = "claim_timeline_events")
 @Data
@@ -21,7 +15,6 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ClaimTimelineEvent {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

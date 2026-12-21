@@ -2,7 +2,6 @@ package com.insurance.vehicle.modules.user.service;
 
 import com.insurance.vehicle.common.exception.BadRequestException;
 import com.insurance.vehicle.modules.user.dto.ChangePasswordRequest;
-import com.insurance.vehicle.modules.user.dto.NotificationPreferencesRequest;
 import com.insurance.vehicle.modules.user.dto.UpdateProfileRequest;
 import com.insurance.vehicle.modules.user.dto.UserProfileResponse;
 import com.insurance.vehicle.modules.user.entity.User;
@@ -14,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserServiceImpl implements UserService {
-
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
@@ -30,8 +28,6 @@ public class UserServiceImpl implements UserService {
         return userMapper.toResponse(currentUser);
     }
 
-    // currentUser is already a managed/fresh entity loaded for this request
-    // (via CustomUserDetailsService), so mutating and saving it directly is safe
     @Override
     @Transactional
     public UserProfileResponse updateProfile(User currentUser, UpdateProfileRequest request) {
@@ -42,7 +38,6 @@ public class UserServiceImpl implements UserService {
         return userMapper.toResponse(saved);
     }
 
-    // Defense in depth, same pattern as AuthServiceImpl.register's password-match check
     @Override
     @Transactional
     public void changePassword(User currentUser, ChangePasswordRequest request) {
@@ -54,15 +49,5 @@ public class UserServiceImpl implements UserService {
         }
         currentUser.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(currentUser);
-    }
-
-    @Override
-    @Transactional
-    public UserProfileResponse updateNotificationPreferences(User currentUser, NotificationPreferencesRequest request) {
-        currentUser.setEmailNotifications(request.isEmailNotifications());
-        currentUser.setSmsNotifications(request.isSmsNotifications());
-        currentUser.setInAppNotifications(request.isInAppNotifications());
-        User saved = userRepository.save(currentUser);
-        return userMapper.toResponse(saved);
     }
 }

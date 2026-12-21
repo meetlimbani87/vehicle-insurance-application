@@ -17,11 +17,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
-// Payment schedules via PaymentScheduleRepository.
-// TODO: no real payment gateway yet (no Razorpay/Stripe keys), payments are just marked paid.
 @Service
 public class PaymentServiceImpl implements PaymentService {
-
     private final PaymentScheduleRepository paymentScheduleRepository;
     private final PaymentMapper paymentMapper;
     private final AuditLogService auditLogService;
@@ -39,8 +36,6 @@ public class PaymentServiceImpl implements PaymentService {
         this.notificationService = notificationService;
     }
 
-    // Needs @Transactional: PaymentMapper reads schedule.getPolicy().getPolicyNumber()
-    // which is lazy, session would be closed by then otherwise (same issue as Policy/Claim).
     @Override
     @Transactional(readOnly = true)
     public List<PaymentResponse> getPayments(User currentUser) {
@@ -50,17 +45,13 @@ public class PaymentServiceImpl implements PaymentService {
         return schedules.stream().map(paymentMapper::toResponse).toList();
     }
 
-    // Splits the policy's premium into installments per the chosen interval.
-    // The first installment is paid immediately (buying the policy activates
-    // it); every later one is Pending, spaced out from the first due date,
-    // and left for PaymentReminderScheduler to remind the owner about later.
     @Override
     @Transactional
     public void generatePaymentSchedule(Policy policy, String interval, LocalDate firstPaymentDate) {
         int installmentCount = installmentCountFor(interval);
         int totalAmount = policy.getPremiumAmount();
         int baseAmount = totalAmount / installmentCount;
-        int remainder = totalAmount - (baseAmount * installmentCount); // absorbed into the last installment
+        int remainder = totalAmount - (baseAmount * installmentCount);
 
         LocalDate dueDate = firstPaymentDate;
         for (int i = 1; i <= installmentCount; i++) {
@@ -90,13 +81,12 @@ public class PaymentServiceImpl implements PaymentService {
         }
     }
 
-    // How many installments a full policy term gets split into for each interval choice
     private int installmentCountFor(String interval) {
         return switch (interval) {
             case "monthly" -> 12;
             case "quarterly" -> 4;
             case "half-yearly" -> 2;
-            default -> 1; // "annually" | "one-time"
+            default -> 1;
         };
     }
 
@@ -105,11 +95,10 @@ public class PaymentServiceImpl implements PaymentService {
             case "monthly" -> date.plusMonths(1);
             case "quarterly" -> date.plusMonths(3);
             case "half-yearly" -> date.plusMonths(6);
-            default -> date.plusYears(1); // "annually" | "one-time" (loop never actually reaches a second iteration)
+            default -> date.plusYears(1);
         };
     }
 
-    // "REC-4821", retrying on the (extremely unlikely) chance of a collision
     private String generateReceiptNo() {
         String candidate;
         do {

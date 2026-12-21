@@ -62,7 +62,6 @@ export default function ApplicationsPage() {
       );
     }
 
-    // Policy Sorting Options
     if (sortBy === "newest") {
       filtered.sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime());
     } else if (sortBy === "oldest") {
@@ -100,7 +99,6 @@ export default function ApplicationsPage() {
         }
       />
 
-      {/* Search, Filter & Order Controls Bar */}
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -276,7 +274,6 @@ function PolicyCard({ policy, linkedClaimsCount }: { policy: any; linkedClaimsCo
           </div>
 
           <div className="flex items-center gap-4 flex-wrap self-end sm:self-center">
-            {/* Policy Time Remaining Duration Tag */}
             <div className="text-left sm:text-right bg-muted/40 px-3 py-1.5 rounded-xl border">
               <p className="text-[10px] font-semibold text-muted-foreground uppercase">Coverage Validity</p>
               <p className={`text-xs ${durationDisplay.colorClass}`}>
@@ -284,7 +281,6 @@ function PolicyCard({ policy, linkedClaimsCount }: { policy: any; linkedClaimsCo
               </p>
             </div>
 
-            {/* Claims Allowance Capacity Tag */}
             <div className="text-left sm:text-right bg-muted/40 px-3 py-1.5 rounded-xl border">
               <p className="text-[10px] font-semibold text-muted-foreground uppercase">Claims Allowance</p>
               <p className="text-xs font-bold text-foreground">

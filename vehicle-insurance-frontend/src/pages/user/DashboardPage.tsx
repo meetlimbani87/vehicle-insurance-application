@@ -119,7 +119,6 @@ export default function DashboardPage() {
   const { data: notifications } = useNotifications();
   const unreadNotifications = (notifications ?? []).filter((n) => !n.read).slice(0, 4);
 
-  // Dynamic next payment due calculation (0 if no active policies)
   const nextPaymentDue = useMemo(() => {
     if (!policies || policies.length === 0) return 0;
     if (payments && payments.length > 0) {
@@ -154,7 +153,6 @@ export default function DashboardPage() {
       .filter((s) => s.count > 0);
   }, [claims]);
 
-  // Unified activity feed combining policy and claim events, newest first
   const activityFeed = useMemo(() => {
     const policyEvents = (policies ?? []).map((p) => ({
       id: `policy-${p.id}`,
@@ -191,7 +189,6 @@ export default function DashboardPage() {
 
   return (
     <motion.div variants={pageVariants} initial="initial" animate="animate" exit="exit" className="space-y-6">
-      {/* Welcome section */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-primary via-brand-primary to-brand-secondary/80 px-5 sm:px-7 py-6 sm:py-7">
         <div
           className="pointer-events-none absolute inset-0"
@@ -215,7 +212,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Summary Cards */}
       <AnimatePresence mode="wait">
         {isLoading ? (
           <motion.div key="skeleton" exit={{ opacity: 0 }} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -249,9 +245,7 @@ export default function DashboardPage() {
       </AnimatePresence>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Left column */}
         <div className="lg:col-span-2 space-y-4">
-          {/* Quick actions */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             {quickActions.map((action) => (
               <Link key={action.to} to={action.to}>
@@ -270,7 +264,6 @@ export default function DashboardPage() {
             ))}
           </div>
 
-          {/* Vehicle summary */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Your Vehicles</CardTitle>
@@ -309,7 +302,6 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Recent activity */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Recent Activity</CardTitle>
@@ -350,9 +342,7 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Right column */}
         <div className="space-y-4">
-          {/* Claims overview */}
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Claims Overview</CardTitle>
@@ -381,7 +371,6 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Active policies */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Active Policies</CardTitle>
@@ -414,7 +403,6 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Notifications panel */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Notifications</CardTitle>
@@ -444,7 +432,6 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Recent claims */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-base">Recent Claims</CardTitle>

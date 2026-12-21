@@ -13,7 +13,6 @@ export interface AnimatedIconProps extends Omit<HTMLMotionProps<"div">, "childre
   active?: boolean;
 }
 
-// Animate-UI & Lordicon motion presets
 const animationVariants = {
   bounce: {
     rest: { y: 0, scale: 1 },

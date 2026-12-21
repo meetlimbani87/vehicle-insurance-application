@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/constants/queryKeys";
-import type { Payment } from "@/mock/mockPayments";
+import type { Payment } from "@/types/payment";
 import { apiFetch } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/useAuth";
 

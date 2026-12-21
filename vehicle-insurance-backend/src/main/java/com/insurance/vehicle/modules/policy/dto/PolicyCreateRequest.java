@@ -5,17 +5,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-/**
- * Body of POST /api/policies. Field-for-field match of the frontend's
- * CreatePolicyInput (src/schemas/policySchemas.ts: vehicleStepSchema +
- * policyStepSchema merged) - the three-step wizard form submits exactly
- * this shape in one request once the user reaches the final step.
- */
 @Data
 public class PolicyCreateRequest {
-
-    // --- vehicle step ---
-
     @NotBlank(message = "Vehicle make is required")
     @Size(max = 40, message = "Too long — 40 characters max")
     private String vehicleMake;
@@ -34,8 +25,6 @@ public class PolicyCreateRequest {
     @Pattern(regexp = "^(two-wheeler|car|suv|commercial)$", message = "Invalid vehicle type")
     private String vehicleType;
 
-    // --- policy step ---
-
     @NotBlank(message = "Policy number is required")
     @Size(max = 30, message = "Too long — 30 characters max")
     private String policyNumber;
@@ -52,8 +41,6 @@ public class PolicyCreateRequest {
 
     @Pattern(regexp = "^(comprehensive|third-party|own-damage)$", message = "Invalid coverage type")
     private String coverageType;
-
-    // --- payment step ---
 
     @Pattern(regexp = "^(one-time|monthly|quarterly|half-yearly|annually)$", message = "Invalid payment interval")
     private String paymentInterval;

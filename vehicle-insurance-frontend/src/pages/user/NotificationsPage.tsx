@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import EmptyState from "@/components/ui/empty-state";
 import { useNotifications, useMarkNotificationRead, useMarkAllNotificationsRead } from "@/hooks/useNotifications";
-import type { Notification } from "@/mock/mockNotifications";
+import type { Notification } from "@/types/notification";
 import { toast } from "sonner";
 import PageHeader from "@/components/layout/PageHeader";
 

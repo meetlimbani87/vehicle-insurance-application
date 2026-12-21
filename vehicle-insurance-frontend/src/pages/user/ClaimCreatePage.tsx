@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { motion } from "framer-motion";
 import { ZodError } from "zod";
-import { ArrowLeft, ArrowRight, Upload, Image, File, X, Loader2, Check, Eye } from "lucide-react";
+import { ArrowLeft, ArrowRight, Upload, Image, File, X, Loader2, Check, Eye, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -14,7 +14,7 @@ import { createClaimSchema, type CreateClaimInput } from "@/schemas/claimSchemas
 import { useCreateClaim, useUploadClaimPhotos, useUploadClaimDocuments } from "@/hooks/useClaims";
 import { usePolicies } from "@/hooks/usePolicies";
 import { validateFiles } from "@/lib/fileValidation";
-import { evaluateDescriptionQuality } from "@/lib/descriptionValidator";
+import { validateDescription } from "@/hooks/useClaimAssessment";
 import { toast } from "sonner";
 import PageHeader from "@/components/layout/PageHeader";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -33,6 +33,9 @@ export default function ClaimCreatePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<File[]>([]);
   const [docs, setDocs] = useState<File[]>([]);
+  const [createdClaimId, setCreatedClaimId] = useState<string | null>(null);
+  const [pendingPhotos, setPendingPhotos] = useState(false);
+  const [pendingDocs, setPendingDocs] = useState(false);
   const navigate = useNavigate();
   const createClaim = useCreateClaim();
   const uploadPhotos = useUploadClaimPhotos();
@@ -50,18 +53,26 @@ export default function ClaimCreatePage() {
     setForm({ ...form, [field]: value });
   };
 
-  const validateStep = () => {
+  const validateStep = async (): Promise<boolean> => {
     try {
       if (step === 0) {
         if (!form.policyId) { setErrors({ policyId: "Select a policy" }); return false; }
       }
       if (step === 1) {
         createClaimSchema.parse(form);
-        const descQuality = evaluateDescriptionQuality(form.description);
-        if (!descQuality.isValid) {
-          setErrors({ description: descQuality.reason });
-          toast.error(descQuality.reason);
-          return false;
+        try {
+          const check = await validateDescription(form.description, form.accidentDate);
+          if (!check.valid) {
+            const reason = check.issues[0] || "Please describe what happened in more detail.";
+            setErrors({ description: reason });
+            toast.error(reason);
+            return false;
+          }
+          if (check.dateMatchesForm === false) {
+            toast.warning("The date in your description is different from the accident date you selected. Please check both.", { duration: 8000 });
+          }
+        } catch (e) {
+          toast.warning("Could not check the description right now. It will be checked when the claim is assessed.");
         }
       }
       setErrors({});
@@ -78,23 +89,48 @@ export default function ClaimCreatePage() {
     }
   };
 
-  const handleNext = () => {
-    if (validateStep()) setStep(step + 1);
+  const handleNext = async () => {
+    if (await validateStep()) setStep(step + 1);
+  };
+
+  const uploadForClaim = async (id: string, needPhotos: boolean, needDocs: boolean) => {
+    let failed = false;
+    if (needPhotos && photos.length > 0) {
+      try {
+        await uploadPhotos.mutateAsync({ id, files: photos });
+        setPendingPhotos(false);
+      } catch {
+        setPendingPhotos(true);
+        failed = true;
+      }
+    }
+    if (needDocs && docs.length > 0) {
+      try {
+        await uploadDocuments.mutateAsync({ id, files: docs });
+        setPendingDocs(false);
+      } catch {
+        setPendingDocs(true);
+        failed = true;
+      }
+    }
+    if (failed) {
+      toast.info("Your claim is filed. Only the file upload failed. Press \"Reupload Files\" to try again.", { duration: 10000 });
+      return;
+    }
+    navigate(ROUTES.CLAIM_DETAIL(id));
   };
 
   const handleSubmit = () => {
+    if (createdClaimId) {
+      void uploadForClaim(createdClaimId, pendingPhotos, pendingDocs);
+      return;
+    }
     createClaim.mutate(form, {
       onSuccess: async (data) => {
-        // Claim exists now (has an id) — upload the real files against it.
-        // Best-effort: if an upload fails, the claim itself is still filed;
-        // the person lands on the detail page either way and can retry there.
-        if (photos.length > 0) {
-          await uploadPhotos.mutateAsync({ id: data.id, files: photos }).catch(() => {});
-        }
-        if (docs.length > 0) {
-          await uploadDocuments.mutateAsync({ id: data.id, files: docs }).catch(() => {});
-        }
-        navigate(ROUTES.CLAIM_DETAIL(data.id));
+        setCreatedClaimId(data.id);
+        setPendingPhotos(photos.length > 0);
+        setPendingDocs(docs.length > 0);
+        await uploadForClaim(data.id, true, true);
       },
     });
   };
@@ -288,10 +324,21 @@ export default function ClaimCreatePage() {
                 Next <ArrowRight className="h-4 w-4 ml-2" />
               </Button>
             ) : (
-              <Button onClick={handleSubmit} disabled={isSubmitting} aria-busy={isSubmitting}>
-                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Submit Claim
-              </Button>
+              <div className="flex items-center gap-2">
+                {createdClaimId && (
+                  <Button variant="outline" onClick={() => navigate(ROUTES.CLAIM_DETAIL(createdClaimId))} disabled={isSubmitting}>
+                    Skip uploads
+                  </Button>
+                )}
+                <Button onClick={handleSubmit} disabled={isSubmitting} aria-busy={isSubmitting}>
+                  {isSubmitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : createdClaimId ? (
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                  ) : null}
+                  {createdClaimId ? "Reupload Files" : "Submit Claim"}
+                </Button>
+              </div>
             )}
           </div>
         </CardContent>

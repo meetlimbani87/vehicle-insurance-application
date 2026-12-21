@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useAuditLogs } from "@/hooks/useAuditLogs";
-import { mockAuditLogs } from "@/mock/mockAuditLogs";
 import { toast } from "sonner";
 import PageHeader from "@/components/layout/PageHeader";
 
@@ -33,27 +32,7 @@ export default function AuditLogsPage() {
 
   const { data: apiLogs, isLoading } = useAuditLogs();
 
-  const logs = useMemo(() => {
-    let localEntries: any[] = [];
-    try {
-      const saved = localStorage.getItem("vehicleinsure_audit_logs");
-      if (saved) localEntries = JSON.parse(saved);
-    } catch {}
-
-    const backendLogs = Array.isArray(apiLogs) && apiLogs.length > 0 ? apiLogs : [];
-    const sourceMock = mockAuditLogs || [];
-
-    // Deduplicate entries by ID
-    const seen = new Set();
-    const combined = [...localEntries, ...backendLogs, ...sourceMock].filter((log) => {
-      const key = `${log.id}-${log.timestamp}-${log.action}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-
-    return combined;
-  }, [apiLogs]);
+  const logs = useMemo(() => (Array.isArray(apiLogs) ? apiLogs : []), [apiLogs]);
 
   const toggleSort = (field: "timestamp" | "userName" | "action") => {
     if (sortField === field) {
@@ -66,7 +45,7 @@ export default function AuditLogsPage() {
 
   const filtered = logs.filter((log) => {
     if (actionFilter && log.action !== actionFilter) return false;
-    
+
     if (userRoleFilter) {
       const isSystemAdmin = (log as any).userRole === "admin" || log.userName.toLowerCase().includes("admin");
       if (userRoleFilter === "admin" && !isSystemAdmin) return false;
@@ -83,7 +62,6 @@ export default function AuditLogsPage() {
       ) return false;
     }
 
-    // Time Range Filtering Logic
     if (timeRange && timeRange !== "all-time" && log.timestamp) {
       const logDate = new Date(log.timestamp);
       const now = new Date();
@@ -204,7 +182,6 @@ export default function AuditLogsPage() {
         }
       />
 
-      {/* Conditional Custom Date Range Bar */}
       {timeRange === "custom" && (
         <div className="flex items-center gap-3 bg-muted/40 p-3 rounded-xl border border-border w-fit text-xs shadow-2xs">
           <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
@@ -222,7 +199,6 @@ export default function AuditLogsPage() {
           <Input placeholder="Search logs by user, entity, or ID..." className="pl-9 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
 
-        {/* User Category Filter */}
         <Select
           options={[
             { value: "", label: "All User Logs" },
@@ -235,7 +211,6 @@ export default function AuditLogsPage() {
           className="sm:w-48 text-xs bg-background"
         />
 
-        {/* Action Type Filter */}
         <Select
           options={[{ value: "", label: "All Actions" }, ...uniqueActions.map((a) => ({ value: a, label: a }))]}
           placeholder="All Actions"
@@ -251,8 +226,7 @@ export default function AuditLogsPage() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b bg-muted/40 text-muted-foreground uppercase font-bold text-[11px]">
-                  
-                  {/* Sortable Timestamp */}
+
                   <th scope="col" className="text-left py-3 px-4">
                     <button
                       onClick={() => toggleSort("timestamp")}
@@ -267,7 +241,6 @@ export default function AuditLogsPage() {
                     </button>
                   </th>
 
-                  {/* Sortable User */}
                   <th scope="col" className="text-left py-3 px-4">
                     <button
                       onClick={() => toggleSort("userName")}
@@ -282,7 +255,6 @@ export default function AuditLogsPage() {
                     </button>
                   </th>
 
-                  {/* Sortable Action */}
                   <th scope="col" className="text-left py-3 px-4">
                     <button
                       onClick={() => toggleSort("action")}

@@ -12,7 +12,6 @@ import java.util.List;
 
 @Component
 public class PolicyAiAnalysisMapper {
-
     private final ObjectMapper objectMapper;
 
     public PolicyAiAnalysisMapper(ObjectMapper objectMapper) {

@@ -16,11 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
-// Admin only. The ADMIN role check lives in SecurityConfig, so no per-method
-// checks here (nothing in this module is customer facing).
 @Service
 public class AdminUserServiceImpl implements AdminUserService {
-
     private final UserRepository userRepository;
     private final PolicyRepository policyRepository;
     private final ClaimRepository claimRepository;
@@ -53,8 +50,6 @@ public class AdminUserServiceImpl implements AdminUserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        // "Active"/"Suspended" (frontend) <-> "ACTIVE"/"SUSPENDED" (stored) - same
-        // convention as Policy/Claim's plain-string status fields
         String storedStatus = request.getStatus().toUpperCase();
         user.setStatus(storedStatus);
         User saved = userRepository.save(user);

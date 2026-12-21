@@ -33,7 +33,6 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AiPolicyAnalysisServiceTest {
-
     @Mock
     private PolicyRepository policyRepository;
 
@@ -54,6 +53,12 @@ class AiPolicyAnalysisServiceTest {
 
     @Mock
     private AuditLogService auditLogService;
+
+    @Mock
+    private com.insurance.vehicle.modules.ai.service.AiModeService aiModeService;
+
+    @Mock
+    private com.insurance.vehicle.modules.ai.service.LocalPolicyExtractor localPolicyExtractor;
 
     @InjectMocks
     private AiPolicyAnalysisServiceImpl service;
@@ -101,13 +106,13 @@ class AiPolicyAnalysisServiceTest {
     @Test
     void analyzePolicyDocument_Success_StoresAnalysisAndDetectsConflicts() {
         when(policyRepository.findById(policy.getId())).thenReturn(Optional.of(policy));
-        when(documentTextExtractor.extractText(anyString())).thenReturn("Sample document text");
+        when(documentTextExtractor.extractText(anyString(), anyBoolean())).thenReturn("Sample document text");
 
         PolicyExtractionResult extraction = PolicyExtractionResult.builder()
                 .policyNumber("POL-1001")
                 .insuranceCompany("HDFC ERGO")
                 .vehicle(ExtractedVehicleDto.builder().registrationNo("MH01AB1234").make("Honda").model("Civic").build())
-                .coverage(ExtractedCoverageDto.builder().startDate("2026-01-05").endDate("2027-01-01").build()) // Discrepancy in start date
+                .coverage(ExtractedCoverageDto.builder().startDate("2026-01-05").endDate("2027-01-01").build())
                 .payment(ExtractedPaymentDto.builder().totalPremium("15000").build())
                 .includedCoverage(List.of("Zero Depreciation"))
                 .exclusions(List.of("Drunk driving"))
@@ -131,7 +136,6 @@ class AiPolicyAnalysisServiceTest {
         assertNotNull(response.getExtractionResult());
         assertEquals("POL-1001", response.getExtractionResult().getPolicyNumber());
 
-        // Verify conflict detection (start date: DB 2026-01-01 vs extracted 2026-01-05)
         assertEquals(1, response.getConflicts().size());
         assertEquals("startDate", response.getConflicts().get(0).getField());
         assertEquals("2026-01-01", response.getConflicts().get(0).getExistingValue());
@@ -184,7 +188,7 @@ class AiPolicyAnalysisServiceTest {
     @Test
     void analyzePolicyDocument_ProviderFailure_FailsSafelyWithoutCorruptingPolicy() {
         when(policyRepository.findById(policy.getId())).thenReturn(Optional.of(policy));
-        when(documentTextExtractor.extractText(anyString())).thenThrow(new RuntimeException("Storage failure"));
+        when(documentTextExtractor.extractText(anyString(), anyBoolean())).thenThrow(new RuntimeException("Storage failure"));
         when(aiProviderClient.getProviderName()).thenReturn("test-provider");
 
         when(analysisRepository.save(any(PolicyAiAnalysis.class))).thenAnswer(inv -> {

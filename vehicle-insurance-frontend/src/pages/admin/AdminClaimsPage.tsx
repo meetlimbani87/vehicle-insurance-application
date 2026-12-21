@@ -11,7 +11,7 @@ import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } fr
 import { useClaims, useUpdateClaimStatus } from "@/hooks/useClaims";
 import { Skeleton } from "@/components/ui/skeleton";
 import PageHeader from "@/components/layout/PageHeader";
-import type { Claim } from "@/mock/mockClaims";
+import type { Claim } from "@/types/claim";
 
 const pageVariants = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0, transition: { duration: 0.25 } } };
 
@@ -241,7 +241,6 @@ export default function AdminClaimsPage() {
         </CardContent>
       </Card>
 
-      {/* Interactive Claim Review Modal */}
       <Dialog open={!!reviewClaim} onOpenChange={(open) => !open && setReviewClaim(null)}>
         {reviewClaim && (
           <>
@@ -262,8 +261,7 @@ export default function AdminClaimsPage() {
             </DialogHeader>
 
             <div className="space-y-4 py-3 text-xs">
-              
-              {/* Summary Cards Grid */}
+
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="p-3 rounded-xl border bg-muted/20">
                   <p className="text-[10px] text-muted-foreground font-semibold uppercase">Vehicle Model</p>
@@ -283,7 +281,6 @@ export default function AdminClaimsPage() {
                 </div>
               </div>
 
-              {/* Accident Incident Cause */}
               <div className="p-4 rounded-xl border bg-card space-y-2">
                 <div className="flex items-center gap-2 text-foreground font-bold text-xs">
                   <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" /> Accident Incident Cause & Description
@@ -293,7 +290,6 @@ export default function AdminClaimsPage() {
                 </p>
               </div>
 
-              {/* AI Damage Inspection Readiness */}
               {reviewClaim.damageAssessment && (
                 <div className="p-4 rounded-xl border bg-card space-y-2">
                   <div className="flex items-center justify-between">
@@ -304,7 +300,7 @@ export default function AdminClaimsPage() {
                       {reviewClaim.damageAssessment.eligibility} ({reviewClaim.damageAssessment.aiConfidence}% Match)
                     </Badge>
                   </div>
-                  
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     {reviewClaim.damageAssessment.points.map((pt, idx) => (
                       <div key={idx} className="p-2.5 rounded-lg border bg-muted/20 flex items-center justify-between">
@@ -321,7 +317,6 @@ export default function AdminClaimsPage() {
                 </div>
               )}
 
-              {/* Classified Data Shield Note */}
               <div className="p-3 rounded-xl border border-blue-500/20 bg-blue-500/5 text-[11px] text-muted-foreground flex items-center gap-2">
                 <Shield className="h-4 w-4 text-blue-600 shrink-0" />
                 <span>Classified customer personal documents and supporting damage photos are hidden per privacy policy.</span>

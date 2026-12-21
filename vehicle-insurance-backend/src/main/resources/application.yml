@@ -17,8 +17,6 @@ spring:
     open-in-view: false
     show-sql: true
     hibernate:
-      # Schema is owned by Flyway migrations, not Hibernate. "validate" makes
-      # Hibernate check the schema matches the entities but never change it.
       ddl-auto: validate
     properties:
       hibernate:
@@ -28,25 +26,29 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+    ignore-migration-patterns: "*:missing"
 
   servlet:
     multipart:
-      max-file-size: 5MB   # matches LocalFileStorageService's own per-file check
-      max-request-size: 20MB # enough for a handful of photos/documents in one submission
+      file-size-threshold: 6MB
+      max-file-size: 5MB
+      max-request-size: 20MB
 
 app:
   cors:
     allowed-origins: http://localhost:5173,http://localhost:4173
   jwt:
-    # Change this in a real deployment (env var JWT_SECRET). Must be long/random.
     secret: ${JWT_SECRET:local-dev-only-secret-please-change-in-production-vehicle-insurance-2026}
-    expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   upload:
-    # Where claim photos/documents actually get written on disk (local storage,
-    # not Cloudinary, for now). Relative path = relative to wherever the app runs from.
     dir: ${UPLOAD_DIR:uploads}
+    encryption-key: ${UPLOAD_ENCRYPTION_KEY:}
 
 openai:
   api-key: ${OPENAI_API_KEY:}
   model: ${OPENAI_MODEL:gpt-4o-mini}
 
+ai:
+  gemini-model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+  claude-model: ${CLAUDE_MODEL:claude-haiku-5-5}
+  monthly-token-budget: ${AI_MONTHLY_TOKEN_BUDGET:1000000}

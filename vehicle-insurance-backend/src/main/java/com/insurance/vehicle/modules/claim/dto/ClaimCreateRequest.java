@@ -4,15 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
-/**
- * Body of POST /api/claims. Matches the frontend's CreateClaimInput
- * (src/schemas/claimSchemas.ts) field-for-field - photos/documents are
- * uploaded separately (see /claims/{id}/photos, /claims/{id}/documents)
- * once the claim itself exists and has an id to attach them to.
- */
 @Data
 public class ClaimCreateRequest {
-
     @NotBlank(message = "Select a policy")
     private String policyId;
 

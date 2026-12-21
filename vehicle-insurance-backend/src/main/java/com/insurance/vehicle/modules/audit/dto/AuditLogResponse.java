@@ -4,9 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * Shape matches the frontend's AuditLog interface (src/mock/mockAuditLogs.ts) field-for-field.
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

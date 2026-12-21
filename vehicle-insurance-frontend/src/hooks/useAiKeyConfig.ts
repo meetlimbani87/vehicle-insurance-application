@@ -2,11 +2,19 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { toast } from "sonner";
 
+export interface AiProviderPreset {
+  id: string;
+  label: string;
+  defaultModel: string;
+  models: string[];
+}
+
 export interface AiKeyStatus {
   configured: boolean;
   maskedKey: string | null;
   provider: string;
   model: string;
+  providers?: AiProviderPreset[];
 }
 
 export function useAiKeyConfig() {
@@ -21,7 +29,7 @@ export function useAiKeyConfig() {
           configured: false,
           maskedKey: null,
           provider: "OpenAI",
-          model: "gpt-4o",
+          model: "",
         };
       }
     },
@@ -38,6 +46,7 @@ export function useUpdateAiKey() {
       }) as Promise<{ success: boolean; message: string; maskedKey: string; configured: boolean }>,
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["aiKeyConfig"] });
+      qc.invalidateQueries({ queryKey: ["aiUsage"] });
       toast.success(res.message || "API key updated securely!");
     },
     onError: (err: Error) => toast.error(err.message),
@@ -53,7 +62,8 @@ export function useClearAiKey() {
       }) as Promise<{ success: boolean; message: string }>,
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["aiKeyConfig"] });
-      toast.success(res.message || "API key cleared. System using free built-in engine.");
+      qc.invalidateQueries({ queryKey: ["aiUsage"] });
+      toast.success(res.message || "API key cleared.");
     },
     onError: (err: Error) => toast.error(err.message),
   });

@@ -6,9 +6,6 @@ import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-// Shape matches AdminDashboardPage.tsx's KPI cards + Monthly Claims chart +
-// Vehicle Distribution donut, all computed from real data instead of the
-// page's previous hardcoded arrays.
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -7,8 +7,7 @@ const STATIC_LABELS: Record<string, string> = {
   [ROUTES.POLICY_CREATE]: "New Policy",
   [ROUTES.CLAIM_CREATE]: "File a Claim",
   [ROUTES.CLAIM_TRACKING]: "Claim Tracking",
-  [ROUTES.PAY_SCHEDULE]: "Payment Schedule",
-  [ROUTES.PAY_LOGS]: "Payment Logs",
+  [ROUTES.PAYMENTS]: "Payments",
   [ROUTES.REPORTS]: "Reports",
   [ROUTES.PROFILE]: "Profile",
   [ROUTES.TERMS]: "Terms Analysis",
@@ -20,8 +19,6 @@ const STATIC_LABELS: Record<string, string> = {
   [ROUTES.ADMIN_ANALYTICS]: "Analytics",
 };
 
-/** Builds a breadcrumb trail for the current pathname. Handles dynamic
- * /policies/:id and /claims/:id detail routes with a friendly fallback label. */
 export function getBreadcrumbs(pathname: string, isAdmin?: boolean): BreadcrumbItem[] {
   if (STATIC_LABELS[pathname]) {
     return [{ label: STATIC_LABELS[pathname] }];

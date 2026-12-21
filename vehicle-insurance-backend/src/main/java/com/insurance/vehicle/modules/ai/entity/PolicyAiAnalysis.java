@@ -17,7 +17,6 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class PolicyAiAnalysis {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -27,7 +26,7 @@ public class PolicyAiAnalysis {
     private Policy policy;
 
     @Column(nullable = false, length = 50)
-    private String status; // PENDING, PROCESSING, COMPLETED, FAILED
+    private String status;
 
     @Column(name = "policy_number_extracted")
     private String policyNumberExtracted;

@@ -27,33 +27,29 @@ class NumberedCanvas(canvas.Canvas):
 
     def draw_page_decorations(self, page_count):
         if self._pageNumber == 1:
-            # Suppress header/footer on cover page
             return
 
         self.saveState()
         self.setFont("Helvetica-Bold", 8)
-        self.setFillColor(colors.HexColor("#2E6DA4")) # Primary brand
+        self.setFillColor(colors.HexColor("#2E6DA4"))
 
-        # Top Header
         self.drawString(36, 760, "VEHICLEINSURE — COMPLETE PLATFORM FEATURE DOCUMENTATION")
         self.setFont("Helvetica", 8)
         self.setFillColor(colors.HexColor("#64748B"))
         self.drawRightString(576, 760, "System Architecture & Page Breakdown")
-        
+
         self.setStrokeColor(colors.HexColor("#CBD5E1"))
         self.setLineWidth(0.5)
         self.line(36, 752, 576, 752)
 
-        # Bottom Footer
         self.line(36, 45, 576, 45)
         self.setFont("Helvetica", 8)
         self.setFillColor(colors.HexColor("#64748B"))
         self.drawString(36, 32, "Confidential & Proprietary — VehicleInsure Enterprise Edition 2026")
-        
+
         page_text = f"Page {self._pageNumber} of {page_count}"
         self.drawRightString(576, 32, page_text)
         self.restoreState()
-
 
 def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     doc = SimpleDocTemplate(
@@ -67,15 +63,13 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
 
     styles = getSampleStyleSheet()
 
-    # Custom Palette
-    PRIMARY = colors.HexColor("#1E293B")     # Dark Slate
-    BRAND_BLUE = colors.HexColor("#2E6DA4")  # Primary Brand Blue
-    BRAND_TEAL = colors.HexColor("#0E9C88")  # Accent Teal
-    DARK_TEXT = colors.HexColor("#334155")   # Body text
-    BG_LIGHT = colors.HexColor("#F8FAFC")    # Muted BG
-    ACCENT_GREEN = colors.HexColor("#10B981")# Emerald
+    PRIMARY = colors.HexColor("#1E293B")
+    BRAND_BLUE = colors.HexColor("#2E6DA4")
+    BRAND_TEAL = colors.HexColor("#0E9C88")
+    DARK_TEXT = colors.HexColor("#334155")
+    BG_LIGHT = colors.HexColor("#F8FAFC")
+    ACCENT_GREEN = colors.HexColor("#10B981")
 
-    # Typography Styles
     cover_title_style = ParagraphStyle(
         'CoverTitle',
         parent=styles['Normal'],
@@ -155,12 +149,8 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
 
     story = []
 
-    # =========================================================================
-    # COVER / TITLE SECTION
-    # =========================================================================
     story.append(Spacer(1, 20))
-    
-    # Decorative Header Tag
+
     tag_table = Table([[Paragraph("<strong>OFFICIAL ENTERPRISE DOCUMENTATION</strong>", badge_style)]], colWidths=[220])
     tag_table.setStyle(TableStyle([
         ('BACKGROUND', (0,0), (-1,-1), BRAND_TEAL),
@@ -176,7 +166,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("A Complete Page-by-Page Technical Guide, AI Telemetry Specifications, Payment Ledgers, and Regulatory Operations Framework", cover_subtitle_style))
     story.append(HRFlowable(width="100%", thickness=2, color=BRAND_BLUE, spaceBefore=0, spaceAfter=18))
 
-    # Meta Overview Box
     meta_data = [
         [Paragraph("<b>Document Version:</b> 1.0 Production Release", body_style), Paragraph("<b>Target Environment:</b> Web & Admin Platform", body_style)],
         [Paragraph("<b>Compliance:</b> IRDAI Tariff Guidelines", body_style), Paragraph("<b>AI Engine:</b> Computer Vision Damage Inspector", body_style)],
@@ -195,7 +184,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(meta_table)
     story.append(Spacer(1, 20))
 
-    # Executive Overview
     story.append(Paragraph("Executive System Overview", h1_style))
     story.append(Paragraph(
         "<b>VehicleInsure</b> is an end-to-end motor insurance management platform engineered to automate policy lifecycle management, installment billing schedules, and AI-assisted claims processing. "
@@ -204,7 +192,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     ))
     story.append(Spacer(1, 14))
 
-    # Table of Contents Summary
     story.append(Paragraph("Platform Navigation & Module Index", h2_style))
     toc_data = [
         ["Module / Page", "Route Path", "Primary Core Capabilities"],
@@ -236,19 +223,14 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
         ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
     ]))
     story.append(toc_table)
-    
-    story.append(PageBreak())
 
-    # =========================================================================
-    # PAGE-BY-PAGE DETAILED BREAKDOWN
-    # =========================================================================
+    story.append(PageBreak())
 
     def add_section_header(title, route):
         story.append(Paragraph(f"{title}", h1_style))
         story.append(Paragraph(f"<b>Route Path:</b> <font color='#2E6DA4'><code>{route}</code></font>", body_style))
         story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#E2E8F0"), spaceBefore=4, spaceAfter=8))
 
-    # Page 1: Landing Page
     add_section_header("1. Landing & Home Portal", "/")
     story.append(Paragraph("<b>Overview:</b> The public landing page serves as the entry point for prospective policyholders, highlighting insurance offerings, IRDAI compliance, and instant premium estimates.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -258,7 +240,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>Direct Navigation Hub:</b> Quick links to customer registration, user sign-in, and policy configuration.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 2: Login Page
     add_section_header("2. Authentication Hub — User Login", "/login")
     story.append(Paragraph("<b>Overview:</b> Provides secure, role-based access control for both regular policyholders and system administrators.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -268,7 +249,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>Clean Aesthetic Interface:</b> Streamlined login container with social login clutter removed.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 3: Register Page
     add_section_header("3. Account Creation & Registration Hub", "/register")
     story.append(Paragraph("<b>Overview:</b> Allows new users to create accounts with real-time Zod schema validation and mandatory regulatory Terms & Privacy acceptance.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -278,7 +258,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>Interactive Terms & Privacy Modal:</b> Popup dialog displaying IRDAI compliance terms. Clicking 'I Understand & Agree' inside the modal automatically checks the registration checkbox.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 4: Customer Dashboard
     add_section_header("4. Policyholder Executive Dashboard", "/dashboard")
     story.append(Paragraph("<b>Overview:</b> Serves as the central command center for policyholders, presenting executive summaries of active policies, upcoming payments, and claim statuses.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -289,7 +268,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
 
     story.append(PageBreak())
 
-    # Page 5: Policy Creation Wizard
     add_section_header("5. Policy Application & Configuration Wizard", "/policies/create")
     story.append(Paragraph("<b>Overview:</b> A guided multi-step configurator for customizing motor insurance policies, selecting coverage add-ons, and generating installment schedules.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -299,7 +277,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>Installment Schedule Frequency Picker:</b> Select Annual, Semi-Annual, Quarterly, or Monthly payment intervals.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 6: Active Policies Overview
     add_section_header("6. Active Insurance Policies & Details", "/applications & /policies/:id")
     story.append(Paragraph("<b>Overview:</b> Displays comprehensive policy documents, vehicle specifications, chassis registration details, and instant PDF download capabilities.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -308,7 +285,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>Claims History & Limits Meter:</b> Tracks annual claim usage against policy frequency caps (e.g. 2 claims max per year).", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 7: Payments & Billing Portal
     add_section_header("7. Payments & Billing Ledger", "/payments")
     story.append(Paragraph("<b>Overview:</b> The core financial portal for managing installment schedules, reviewing policy transaction logs, claiming prompt payment discounts, and downloading receipts.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -320,7 +296,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>PDF Receipt & CSV Export:</b> Download official payment receipts in PDF format or export full system billing records to UTF-8 CSV files.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 8: Personal Claims Tracking
     add_section_header("8. Personal Claims Management & Tracking", "/claim-tracking")
     story.append(Paragraph("<b>Overview:</b> Allows policyholders to track claim progress, review AI evaluation results, update claim statuses, and trigger payout settlements.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -331,7 +306,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
 
     story.append(PageBreak())
 
-    # Page 9: File a New Claim
     add_section_header("9. Intimate a New Accident Claim", "/claims/create")
     story.append(Paragraph("<b>Overview:</b> A streamlined accident reporting form with AI visual inspection photo analysis and instant pre-evaluation approval scoring.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -340,7 +314,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>Pre-Claim Approval Score:</b> Real-time probability calculation scoring description detail, photo presence, policy status, and annual claim limits.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 10: Detailed Claim Review
     add_section_header("10. Detailed Claim Telemetry & Review", "/claims/:id")
     story.append(Paragraph("<b>Overview:</b> Provides a comprehensive deep-dive into an individual claim, including photo evidence, damage area breakdowns, cost estimates, and official reports.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -349,7 +322,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>Official Claim Report PDF Download:</b> Generates a formal claim audit report PDF featuring telemetry data, surveyor notes, and AI match scores.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 11: Admin Audit Logs
     add_section_header("11. Admin Audit Logs & Security Portal", "/admin/audit-logs")
     story.append(Paragraph("<b>Overview:</b> An administrative security and compliance portal tracking system events, administrative decisions, user authentication, and billing activities.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -359,7 +331,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Paragraph("• <b>Audit Trail CSV Export:</b> Export complete system audit logs to UTF-8 CSV format for regulatory review.", bullet_style))
     story.append(Spacer(1, 10))
 
-    # Page 12: Terms Analysis
     add_section_header("12. Terms & Regulatory Analysis Engine", "/terms")
     story.append(Paragraph("<b>Overview:</b> Educational and analytical hub explaining policy terms, regulatory guidelines, Zero-Depreciation coverage, and No-Claim Bonus rules.", body_style))
     story.append(Paragraph("<b>Key Technical Features & Deep Capabilities:</b>", h2_style))
@@ -370,7 +341,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     story.append(Spacer(1, 14))
     story.append(HRFlowable(width="100%", thickness=1.5, color=BRAND_BLUE, spaceBefore=6, spaceAfter=12))
 
-    # System Architecture Summary Table
     story.append(Paragraph("System Architecture & Security Matrix", h1_style))
     arch_data = [
         ["Subsystem / Component", "Technology Implemented", "Security & Operational Standard"],
@@ -398,7 +368,6 @@ def build_pdf(filename="VehicleInsure_Complete_Feature_Guide.pdf"):
     ]))
     story.append(arch_table)
 
-    # Build Document
     doc.build(story, canvasmaker=NumberedCanvas)
     print(f"Successfully generated PDF: {os.path.abspath(filename)}")
 

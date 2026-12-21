@@ -6,11 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * One individual damage point within a claim's damage assessment
- * (e.g. "Front Bumper" / "High" / "Cracked and displaced bumper").
- * Backs the "claim_damage_points" table.
- */
 @Entity
 @Table(name = "claim_damage_points")
 @Data
@@ -18,7 +13,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ClaimDamagePoint {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -31,7 +25,7 @@ public class ClaimDamagePoint {
     private String area;
 
     @Column(nullable = false)
-    private String severity; // "Low" | "Medium" | "High" | "Critical"
+    private String severity;
 
     @Column(nullable = false, length = 500)
     private String description;

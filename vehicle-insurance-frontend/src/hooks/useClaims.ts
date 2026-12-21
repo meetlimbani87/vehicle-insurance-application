@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "@/constants/queryKeys";
 import { toast } from "sonner";
-import { type Claim } from "@/mock/mockClaims";
+import { type Claim } from "@/types/claim";
 import type { CreateClaimInput } from "@/schemas/claimSchemas";
 import { apiFetch, apiUpload } from "@/lib/api";
 
@@ -19,8 +19,6 @@ export function useClaims() {
   return useQuery({
     queryKey: [QUERY_KEYS.CLAIMS, user?.id, user?.email],
     queryFn: async () => {
-      // Real backend data only. A genuinely empty result (new user, no
-      // claims yet) is returned as-is instead of being masked by demo data.
       const data = (await apiFetch("/claims")) as Claim[];
       if (!Array.isArray(data)) return [];
       if (!user) return data;
@@ -54,7 +52,6 @@ export function useClaim(id: string | undefined) {
   });
 }
 
-// Real claim history — recorded server-side every time the claim's status changes
 export function useClaimTimeline(id: string | undefined) {
   return useQuery({
     queryKey: [QUERY_KEYS.CLAIM, id, "timeline"],
@@ -91,8 +88,6 @@ export function useCreateClaim() {
   });
 }
 
-// Real file upload — sends actual File objects as multipart/form-data,
-// appends the returned URLs to the claim's photos
 export function useUploadClaimPhotos() {
   const qc = useQueryClient();
   return useMutation({

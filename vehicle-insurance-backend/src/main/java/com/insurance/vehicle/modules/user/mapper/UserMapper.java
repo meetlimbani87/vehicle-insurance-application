@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class UserMapper {
-
     public UserProfileResponse toResponse(User user) {
         return new UserProfileResponse(
                 user.getId().toString(),
@@ -14,10 +13,7 @@ public class UserMapper {
                 user.getEmail(),
                 user.getPhone(),
                 user.getAddress(),
-                user.getRole().name().toLowerCase(),
-                user.isEmailNotifications(),
-                user.isSmsNotifications(),
-                user.isInAppNotifications()
+                user.getRole().name().toLowerCase()
         );
     }
 }
